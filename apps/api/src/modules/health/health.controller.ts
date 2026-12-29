@@ -5,11 +5,13 @@
  * readiness before routing traffic. Injecting all 10 Symbol ports here verifies at boot
  * and in /ready that the entire modular monolith DI boundary graph is wired without gaps.
  */
-import { Controller, Get, Inject } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Inject, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { HealthResponse, ReadinessResponse } from '@ai-companion/shared';
+import type { FastifyReply } from 'fastify';
 import { Public } from '../../common/decorators/public.decorator.js';
 import type { ApiEnv } from '../../config/env.schema.js';
+import { DatabaseService } from '../../infrastructure/database/database.service.js';
 import {
   CREDENTIAL_VAULT_PORT,
   DOCUMENT_PARSER_PORT,
@@ -39,6 +41,7 @@ export class HealthController {
   // decorator metadata resolves constructor index 0 at startup.
   constructor(
     private readonly config: ConfigService<ApiEnv, true>,
+    private readonly databaseService: DatabaseService,
     @Inject(LLM_PROVIDER_PORT) private readonly llmPort: LlmProviderPort,
     @Inject(EMBEDDING_PROVIDER_PORT) private readonly embeddingPort: EmbeddingProviderPort,
     @Inject(VECTOR_RETRIEVAL_PORT) private readonly retrievalPort: VectorRetrievalPort,
@@ -63,25 +66,34 @@ export class HealthController {
 
   @Public()
   @Get('ready')
-  getReadiness(): ReadinessResponse {
+  async getReadiness(@Res({ passthrough: true }) reply: FastifyReply): Promise<ReadinessResponse> {
     const adapterMode = this.config.get('ADAPTER_MODE', { infer: true });
     const statusValue = adapterMode === 'stub' ? 'stub' : 'up';
+    const databaseStatus = await this.databaseService.checkReadiness();
+
+    const checks: ReadinessResponse['checks'] = {
+      llmProviderPort: this.llmPort ? statusValue : 'down',
+      embeddingProviderPort: this.embeddingPort ? statusValue : 'down',
+      vectorRetrievalPort: this.retrievalPort ? statusValue : 'down',
+      objectStoragePort: this.storagePort ? statusValue : 'down',
+      documentParserPort: this.parserPort ? statusValue : 'down',
+      credentialVaultPort: this.vaultPort ? statusValue : 'down',
+      outboxJobPort: this.outboxPort ? statusValue : 'down',
+      streamBufferPort: this.streamPort ? statusValue : 'down',
+      notificationPort: this.notificationPort ? statusValue : 'down',
+      storeBillingPort: this.billingPort ? statusValue : 'down',
+      database: databaseStatus,
+    };
+
+    const anyDown = Object.values(checks).includes('down');
+    if (anyDown) {
+      reply.code(HttpStatus.SERVICE_UNAVAILABLE);
+    }
 
     return {
-      status: 'ok',
+      status: anyDown ? 'error' : 'ok',
       adapterMode,
-      checks: {
-        llmProviderPort: this.llmPort ? statusValue : 'down',
-        embeddingProviderPort: this.embeddingPort ? statusValue : 'down',
-        vectorRetrievalPort: this.retrievalPort ? statusValue : 'down',
-        objectStoragePort: this.storagePort ? statusValue : 'down',
-        documentParserPort: this.parserPort ? statusValue : 'down',
-        credentialVaultPort: this.vaultPort ? statusValue : 'down',
-        outboxJobPort: this.outboxPort ? statusValue : 'down',
-        streamBufferPort: this.streamPort ? statusValue : 'down',
-        notificationPort: this.notificationPort ? statusValue : 'down',
-        storeBillingPort: this.billingPort ? statusValue : 'down',
-      },
+      checks,
       timestamp: new Date().toISOString(),
     };
   }

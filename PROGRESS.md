@@ -4,8 +4,8 @@
 - [x] Phase 0: Stack and architecture spec (`Spec 0001`) deliberated, cross checked, and approved
 - [x] Foundation 1: Stack and architecture monorepo scaffold (`done`, verified and `31/31` tests passing)
 - [x] Foundation 2: Coding standards and tooling (`done`, `/audit`, ESLint 9, Prettier, Husky + `lint-staged`, GitHub Actions CI)
-- [ ] Foundation 3: Data model (`Spec 0002` designed and cross checked, ready for `/develop data model`)
-- [ ] Foundation 4: Design system and bilingual UI foundation (`/architect design system and bilingual UI foundation`)
+- [ ] Foundation 3: Data model (`Spec 0002` built, `/check verify` passed, `/test` passed with `40/40` API + `9/9` shared tests green; ready to mark `done`)
+- [ ] Foundation 4: Design system and bilingual UI foundation (`Spec 0003` deliberated, cross checked, and linked; ready for `/develop design system and bilingual UI foundation`)
 - [ ] Slice 1: Core knowledge thread (Account sign in and private spaces, Thin note upload and indexing, Grounded streaming chat and citations)
 - [ ] Slice 2: Book ingestion for PDF and EPUB
 - [ ] Slice 3: Conversation history, saved bookmarks, and bilingual semantic search
@@ -33,4 +33,5 @@
 - Scaffolded the runnable monorepo skeleton (`packages/shared`, `apps/api`, `apps/mobile`, `docker-compose.yml`), all `10` `Symbol` vendor port interfaces with offline stubs and `why` boundary comments, and [docs/learning/01-stack-question-bank.md](docs/learning/01-stack-question-bank.md).
 - Completed Feature 2 `/audit` and `/develop tooling`: added workspace `AGENTS.md` files (`apps/api`, `packages/shared`), `CLAUDE.md` pointers, updated root and mobile `AGENTS.md` with stack, Tracer Bullet approach, learning rules, and skills, configured ESLint 9 flat config, Prettier, Husky + `lint-staged`, `.github/workflows/ci.yml`, and [docs/learning/02-tooling-question-bank.md](docs/learning/02-tooling-question-bank.md).
 - Completed `/architect data model`, ran an independent cross check on a separate model, resolved all six load bearing findings (`25` tables, composite tenant FKs, citation safe `document_chunk_embeddings`, pre flight quota reservation holds, detached `deletion_jobs`, and `readinessResponseSchema` parity), and linked [Spec 0002](docs/specs/0002-data-model/index.md) ([rationale](docs/specs/0002-data-model/rationale.md)) into `docs/scope/scope.md`.
-- Next actions: run `/develop data model` to build Foundation 3, then move to Feature 4 (`/architect design system and bilingual UI foundation`).
+- Completed `/architect design system and bilingual UI foundation`, installed `.agents/skills/i18next-localization/`, ran an independent cross check on a separate model, resolved all 6 completeness gaps and 7 soundness findings (WCAG AA contrast tokens, status soft fill tokens, `@expo/ui` `RNHostView` sheet hosting, live RTL hardening, dark splash config, Android font padding, React Compiler `useTranslation()`, and mobile Vitest wiring), and linked [Spec 0003](docs/specs/0003-design-system-bilingual-ui/index.md) ([rationale](docs/specs/0003-design-system-bilingual-ui/rationale.md)) into `docs/scope/scope.md`.
+- Next actions: run `/develop design system and bilingual UI foundation` to build Foundation 4.

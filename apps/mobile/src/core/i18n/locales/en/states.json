@@ -1,0 +1,22 @@
+{
+  "ingestion": {
+    "uploaded": "Uploaded",
+    "queued": "Queued",
+    "extracting": "Extracting",
+    "chunking": "Chunking",
+    "embedding": "Embedding",
+    "indexed": "Indexed",
+    "failed": "Failed",
+    "deleting": "Deleting",
+    "deleted": "Deleted"
+  },
+  "async": {
+    "loadingTitle": "Preparing your library",
+    "loadingDescription": "Fetching your spaces and verified sources.",
+    "emptyTitle": "Your space is empty",
+    "emptyDescription": "Upload a book, PDF, or note to start asking grounded questions.",
+    "errorTitle": "Could not load this view",
+    "errorDescription": "Check your connection and try again. Your saved notes stay safe on this device.",
+    "offlineBanner": "You are offline. Viewing cached library details."
+  }
+}

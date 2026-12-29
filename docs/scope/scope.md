@@ -14,8 +14,8 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 1 | Stack and architecture | Foundation | done |
 | 2 | Coding standards and tooling | Foundation | done |
 | 3 | Data model | Foundation | in-progress |
-| 4 | Design system and bilingual UI foundation | Foundation | planned |
-| 5 | Account sign in and private spaces | Slice 1 | planned |
+| 4 | Design system and bilingual UI foundation | Foundation | in-progress |
+| 5 | Account sign in and private spaces | Slice 1 | in-progress |
 | 6 | Thin note upload and indexing | Slice 1 | planned |
 | 7 | Grounded streaming chat and citations | Slice 1 | planned |
 | 8 | Book ingestion for PDF and EPUB | Slice 2 | planned |
@@ -49,26 +49,44 @@ code in `./` (`eslint.config.mjs`, `.prettierrc.json`, `.husky/pre-commit`, `.gi
 Define the core entities, indexes, and ownership rules for users, private knowledge spaces, books and documents, chapter aware chunks and multilingual vectors, cited conversations, takeaways, spaced repetition cards, usage ledger, and quota bundles.
 **Done when:** migrations apply cleanly and support every planned slice without breaking changes, `why` notes explain every relation, constraint, and vector index in the schema code, and `docs/learning/03-data-model-question-bank.md` is written with collapsible self quiz answers.
 - [x] Design it (spec): `/architect data model`
-- [ ] Build it: `/develop data model`
-  - [ ] Add shared `UUIDv7` helper, database error codes, and Drizzle + `tsx` migration tooling (`AC-1`, `AC-8`)
-  - [ ] Write the seven modular Drizzle schema files (`25` tables, composite tenant FKs, bilingual FTS, partial HNSW indexes, `why` comments) and generate `0000`/`0001` SQL migrations (`AC-1` to `AC-7`, `AC-9`)
-  - [ ] Wire `@Global()` `DatabaseModule`, `withTransaction`, `mapPgError`, `/ready` database check, and idempotent `db:seed` (`AC-8`)
-  - [ ] Run real PostgreSQL `pgvector:pg17` integration tests and write `docs/learning/03-data-model-question-bank.md` (`AC-1` to `AC-9`)
-- [ ] Verify it: `/check verify data model`
-- [ ] Test it: `/test data model`
-spec [0002](../specs/0002-data-model/index.md)
+- [x] Build it: `/develop data model`
+  - [x] Add shared `UUIDv7` helper, database error codes, and Drizzle + `tsx` migration tooling (`AC-1`, `AC-8`)
+  - [x] Write the seven modular Drizzle schema files (`25` tables, composite tenant FKs, bilingual FTS, partial HNSW indexes, `why` comments) and generate `0000`/`0001` SQL migrations (`AC-1` to `AC-7`, `AC-9`)
+  - [x] Wire `@Global()` `DatabaseModule`, `withTransaction`, `mapPgError`, `/ready` database check, and idempotent `db:seed` (`AC-8`)
+  - [x] Run real PostgreSQL `pgvector:pg17` integration tests and write `docs/learning/03-data-model-question-bank.md` (`AC-1` to `AC-9`)
+- [x] Verify it: `/check verify data model`
+- [x] Test it: `/test data model`
+spec [0002](../specs/0002-data-model/index.md) · code in `apps/api/src/infrastructure/database/` (`apps/api/drizzle/`, `packages/shared/src/id.ts`)
 
-### 4. Design system and bilingual UI foundation · needs a decision
+### 4. Design system and bilingual UI foundation · in-progress
 Establish the calm editorial library look, accessible typography, theme tokens, base UI components, and full English and Arabic localization with native right to left layout mirroring from day one.
 **Done when:** `design.md` defines type, color, spacing, and states, base components switch cleanly between English left to right and Arabic right to left with proper keyboard and focus behavior, `why` notes explain layout decisions in code, and `docs/learning/04-design-system-question-bank.md` is written with collapsible self quiz answers.
-- [ ] Design it (spec): `/architect design system and bilingual UI foundation`
+- [x] Design it (spec): `/architect design system and bilingual UI foundation`
+- [ ] Build it: `/develop design system and bilingual UI foundation`
+  - [ ] Author `docs/ux/design.md`, install Expo SDK 58 dependencies, and configure dark splash in `app.json` (`AC-1`, `AC-2`, `AC-4`, `AC-5`, `AC-7`)
+  - [ ] Wire synchronous `expo-sqlite` preference storage, `ThemeProvider`, root provider hierarchy, and `i18next` live RTL bilingual engine (`AC-2`, `AC-3`, `AC-4`, `AC-5`, `AC-7`, `AC-8`)
+  - [ ] Build the base editorial component kit in `apps/mobile/src/shared/ui/` with `48dp` touch targets, `StatusBadge`, `CitationChip`, and `@expo/ui` `BottomSheet` (`AC-6`, `AC-7`, `AC-8`)
+  - [ ] Upgrade the foundation screen into the Bilingual Design System Showcase, wire mobile Vitest into `pnpm test`, and write `docs/learning/04-design-system-question-bank.md` (`AC-9`)
+- [ ] Verify it: `/check verify design system and bilingual UI foundation`
+- [ ] Test it: `/test design system and bilingual UI foundation`
+spec [0003](../specs/0003-design-system-bilingual-ui/index.md)
 
 ## Slice 1: Core knowledge thread
 
-### 5. Account sign in and private spaces · needs a decision · GA
+### 5. Account sign in and private spaces · in-progress · GA
 Authenticate the user, manage secure sessions, and let them create, rename, and archive private knowledge spaces with strict per user authorization on every request in English and Arabic.
 **Done when:** a user can sign in and manage private spaces on mobile, automated horizontal privilege tests prove one user can never read another user's space, `why` notes explain every auth guard, and `docs/learning/05-auth-spaces-question-bank.md` is written with collapsible self quiz answers.
-- [ ] Design it (spec): `/architect account sign in and private spaces`
+- [x] Design it (spec): `/architect account sign in and private spaces`
+- [ ] Build it: `/develop account sign in and private spaces`
+  - [ ] Add shared profile, `SpaceDto`, `VALID_EMBEDDING_MODEL_PAIRS`, and limit Zod contracts in `packages/shared` (`AC-1`)
+  - [ ] Wire Better Auth (`expo()` plugin, raw Fastify `/api/auth/*`, Redis rate limits, `EmailSenderPort`, audit hooks), global `AuthGuard`, `/v1/me`, and `/v1/spaces` in `apps/api` (`AC-2` to `AC-6`)
+  - [ ] Wire `@better-auth/expo`, in memory RTK Query `Cookie`/`401` wipe, and bilingual `(auth)` and `(app)` Spaces and Account screens in `apps/mobile` (`AC-7`, `AC-8`)
+  - [ ] Run PostgreSQL horizontal privilege, concurrency, and rate limit integration tests, mobile tests, Maestro flow, and write `docs/learning/05-auth-spaces-question-bank.md` (`AC-6`, `AC-8`, `AC-9`)
+- [ ] Verify it: `/check verify account sign in and private spaces`
+- [ ] Test it: `/test account sign in and private spaces`
+- [ ] Review it (fresh model): `/check review account sign in and private spaces`
+- [ ] Document it: `/document account sign in and private spaces`
+spec [0004](../specs/0004-account-sign-in-private-spaces/index.md)
 
 ### 6. Thin note upload and indexing · needs a decision
 Prove the ingestion pipe end to end with plain text and Markdown files: validate file signatures server side, store files privately, chunk and generate multilingual embeddings in an idempotent background job, and display live processing states.

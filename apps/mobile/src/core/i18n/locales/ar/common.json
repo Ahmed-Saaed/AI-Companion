@@ -1,0 +1,43 @@
+{
+  "appName": "رفيق المعرفة",
+  "actions": {
+    "retry": "إعادة المحاولة",
+    "close": "إغلاق",
+    "cancel": "إلغاء",
+    "save": "حفظ",
+    "submit": "حفظ الملاحظة",
+    "open": "فتح",
+    "switchToArabic": "العربية",
+    "switchToEnglish": "English"
+  },
+  "theme": {
+    "label": "المظهر",
+    "system": "النظام",
+    "light": "فاتح",
+    "dark": "داكن"
+  },
+  "language": {
+    "label": "اللغة",
+    "en": "English",
+    "ar": "العربية"
+  },
+  "counts": {
+    "pages_zero": "لا توجد صفحات",
+    "pages_one": "صفحة واحدة",
+    "pages_two": "صفحتان",
+    "pages_few": "{{count}} صفحات",
+    "pages_many": "{{count}} صفحة",
+    "pages_other": "{{count}} صفحة",
+    "sources_zero": "لا توجد مصادر بعد",
+    "sources_one": "مصدر واحد",
+    "sources_two": "مصدران",
+    "sources_few": "{{count}} مصادر",
+    "sources_many": "{{count}} مصدراً",
+    "sources_other": "{{count}} مصدر"
+  },
+  "citation": {
+    "pageShort": "ص {{page}}",
+    "accessibilityLabel": "مرجع {{index}}: {{title}}، صفحة {{page}}",
+    "accessibilityLabelNoPage": "مرجع {{index}}: {{title}}"
+  }
+}

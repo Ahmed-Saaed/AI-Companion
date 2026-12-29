@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   apiErrorEnvelopeSchema,
+  createEntityId,
   documentStatusBadgeSchema,
   generationStreamEventSchema,
   readinessResponseSchema,
@@ -158,5 +159,43 @@ describe('@ai-companion/shared Zod 4 API and SSE contracts', () => {
     });
     expect(readiness.status).toBe('degraded');
     expect(documentStatusBadgeSchema.parse('extracting')).toBe('extracting');
+  });
+
+  it('generates valid time-ordered UUIDv7 entity IDs and accepts database error codes', () => {
+    // covers: Spec 0002 AC-8 UUIDv7 helper and CONFLICT / DATABASE_UNAVAILABLE error codes
+    const first = createEntityId();
+    const second = createEntityId();
+
+    const uuidv7Pattern = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    expect(first).toMatch(uuidv7Pattern);
+    expect(second).toMatch(uuidv7Pattern);
+    expect(first).not.toBe(second);
+    expect(first < second).toBe(true);
+
+    expect(
+      apiErrorEnvelopeSchema.parse({
+        code: 'CONFLICT',
+        message: 'Duplicate resource',
+        requestId: 'req_conflict',
+      }).code,
+    ).toBe('CONFLICT');
+
+    expect(
+      apiErrorEnvelopeSchema.parse({
+        code: 'DATABASE_UNAVAILABLE',
+        message: 'Database readiness check failed',
+        requestId: 'req_db_down',
+      }).code,
+    ).toBe('DATABASE_UNAVAILABLE');
+  });
+
+  it('produces strictly monotonically ordered RFC 9562 UUIDv7 IDs across rapid bursts (AC-8)', () => {
+    const ids = Array.from({ length: 50 }, () => createEntityId());
+    const uniqueIds = new Set(ids);
+    expect(uniqueIds.size).toBe(50);
+
+    for (let i = 1; i < ids.length; i += 1) {
+      expect(ids[i - 1]! < ids[i]!).toBe(true);
+    }
   });
 });

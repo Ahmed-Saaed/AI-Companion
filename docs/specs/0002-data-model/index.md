@@ -1,7 +1,7 @@
 # 0002. Full MVP PostgreSQL and pgvector data model with Drizzle ORM
 
 **Date**: 2026-12-29
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

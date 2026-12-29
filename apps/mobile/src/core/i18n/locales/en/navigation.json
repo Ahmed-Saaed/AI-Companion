@@ -1,0 +1,13 @@
+{
+  "back": "Back",
+  "closeSheet": "Close sheet",
+  "tabs": {
+    "library": "Library",
+    "chat": "Ask",
+    "review": "Review",
+    "settings": "Settings"
+  },
+  "headers": {
+    "showcase": "Editorial Design System"
+  }
+}

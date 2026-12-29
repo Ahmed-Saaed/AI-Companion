@@ -8,6 +8,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validateApiEnv } from './config/env.schema.js';
+import { DatabaseModule } from './infrastructure/database/database.module.js';
 import { InfrastructureStubsModule } from './infrastructure/stubs/infrastructure-stubs.module.js';
 
 @Module({
@@ -16,6 +17,7 @@ import { InfrastructureStubsModule } from './infrastructure/stubs/infrastructure
       isGlobal: true,
       validate: validateApiEnv,
     }),
+    DatabaseModule,
     InfrastructureStubsModule,
   ],
 })

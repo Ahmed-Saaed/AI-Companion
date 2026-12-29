@@ -1,0 +1,61 @@
+{
+  "eyebrow": "الأساس 4 · واجهة ثنائية اللغة",
+  "title": "مكتبة تحريرية هادئة",
+  "subtitle": "ورق دافئ للوضع الفاتح وفحم هادئ للداكن، مع قلب فوري بين العربية والإنجليزية وعناصر استشهاد موثقة.",
+  "sections": {
+    "controls": "المظهر واللغة المباشرة",
+    "tokens": "رموز الألوان الدلالية",
+    "typography": "الخطوط التحريرية والنص المختلط",
+    "badges": "حالات معالجة المستندات (9 حالات)",
+    "citations": "الاستشهادات واللوحة السفلية الأصلية",
+    "asyncStates": "حالات التحميل وعدم الاتصال",
+    "keyboardForm": "نموذج متجاوب مع لوحة المفاتيح",
+    "backend": "جاهزية الخادم والعقود المشتركة"
+  },
+  "controls": {
+    "directionBadge": "الاتجاه: {{dir}}",
+    "fontStateLoaded": "الخطوط التحريرية المدمجة نشطة",
+    "fontStateFallback": "خطوط النظام الاحتياطية نشطة",
+    "reducedMotionOn": "تقليل الحركة مفعّل",
+    "reducedMotionOff": "الحركة القياسية"
+  },
+  "typography": {
+    "mixedSampleLabel": "عزل النص المختلط ثنائي الاتجاه",
+    "mixedSampleText": "قراءة {{title}} · آخر تحديث {{date}}",
+    "mixedArabicBookTitle": "مقدمة ابن خلدون (PDF)",
+    "mixedEnglishBookTitle": "Designing Data-Intensive Applications.pdf",
+    "pluralPreviewLabel": "صيغ الجمع العربية والأرقام اللاتينية"
+  },
+  "citations": {
+    "description": "اضغط على شريحة المرجع لمعاينة النص الموثق داخل لوحة BottomSheet أصلية من @expo/ui.",
+    "sheetTitle": "المقطع المصدري الموثق",
+    "sheetSourceMeta": "{{title}} · {{page}}",
+    "sheetExcerpt": "يكسب المساعد المعرفي ثقة القارئ عندما يعرض المقطع الدقيق خلف كل إجابة بدلاً من الاكتفاء بملخصات عامة."
+  },
+  "asyncStates": {
+    "toggleOffline": "تبديل شريط عدم الاتصال",
+    "modeContent": "محتوى",
+    "modeLoading": "تحميل",
+    "modeEmpty": "فارغ",
+    "modeError": "خطأ",
+    "contentReady": "جميع حالات الشاشة الأربع وشريط عدم الاتصال تستخدم مكوّناً موحداً يراعي إمكانية الوصول."
+  },
+  "form": {
+    "noteTitleLabel": "عنوان الملاحظة",
+    "noteTitlePlaceholder": "مثال: ملخص الفصل الثالث",
+    "noteTitleHelper": "يدعم الكتابة بالعربية والإنجليزية بسلاسة.",
+    "apiKeyLabel": "مفتاح BYOK اختياري (دائماً LTR)",
+    "apiKeyPlaceholder": "sk-proj-...",
+    "apiKeyHelper": "يبقى باتجاه اليسار لليمين حتى في الواجهة العربية.",
+    "noteBodyLabel": "ملاحظة دراسية",
+    "noteBodyPlaceholder": "اكتب فكرة لاختبار استجابة لوحة المفاتيح...",
+    "noteBodyError": "أدخل 3 أحرف على الأقل للحفظ.",
+    "savedConfirmation": "تم الحفظ للمعاينة: {{title}}"
+  },
+  "backend": {
+    "checking": "جارٍ فحص /ready...",
+    "offline": "الخادم المحلي غير مشغّل حالياً (متوقع في معاينة الواجهة)",
+    "ready": "الحالة {{status}} (وضع {{mode}}، {{ports}} منافذ)",
+    "contractsSummary": "متجهات {{dims}} بُعداً · {{states}} حالات معالجة · {{maxMb}} MB / {{maxPages}} صفحة"
+  }
+}

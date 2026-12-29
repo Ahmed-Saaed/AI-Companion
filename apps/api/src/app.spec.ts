@@ -46,7 +46,7 @@ describe('AI Companion NestJS 12 Fastify modular monolith scaffold', () => {
     expect(parsed.service).toBe('ai-companion-api');
   });
 
-  it('serves /ready confirming all 10 Symbol vendor ports resolve via DI', async () => {
+  it('serves /ready confirming all 10 Symbol vendor ports and database check resolve via DI', async () => {
     const response = await app.inject({
       method: 'GET',
       url: '/ready',
@@ -55,7 +55,8 @@ describe('AI Companion NestJS 12 Fastify modular monolith scaffold', () => {
     expect(response.statusCode).toBe(200);
     const parsed = readinessResponseSchema.parse(response.json());
     expect(parsed.status).toBe('ok');
-    expect(Object.keys(parsed.checks)).toHaveLength(10);
+    expect(Object.keys(parsed.checks)).toHaveLength(11);
+    expect(parsed.checks['database']).toBe('stub');
     for (const checkStatus of Object.values(parsed.checks)) {
       expect(checkStatus).toBe('stub');
     }

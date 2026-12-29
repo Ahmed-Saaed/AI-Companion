@@ -13,7 +13,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "pnpm --filter @ai-companion/shared test && pnpm --filter @ai-companion/api test",
+    "test": "pnpm --filter @ai-companion/shared test && pnpm --filter @ai-companion/api test && pnpm --filter @ai-companion/mobile test",
     "dev:api": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api start:dev",
     "dev:worker": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api start:worker:dev",
     "dev:mobile": "pnpm --filter @ai-companion/mobile start",

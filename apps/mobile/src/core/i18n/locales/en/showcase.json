@@ -1,0 +1,61 @@
+{
+  "eyebrow": "Foundation 4 · Bilingual UI Kit",
+  "title": "Calm Editorial Library",
+  "subtitle": "Warm paper light, deep charcoal dark, live English LTR and Arabic RTL mirroring, and grounded source primitives.",
+  "sections": {
+    "controls": "Live Theme & Language",
+    "tokens": "Semantic Color Tokens",
+    "typography": "Editorial Type & BiDi",
+    "badges": "Ingestion Lifecycle (9 States)",
+    "citations": "Citations & Native BottomSheet",
+    "asyncStates": "Async Screen States & Offline",
+    "keyboardForm": "Keyboard Aware Form & Inputs",
+    "backend": "API /ready & Shared Contracts"
+  },
+  "controls": {
+    "directionBadge": "Direction: {{dir}}",
+    "fontStateLoaded": "Custom editorial fonts active",
+    "fontStateFallback": "System fallback fonts active",
+    "reducedMotionOn": "Reduced motion enabled",
+    "reducedMotionOff": "Standard motion"
+  },
+  "typography": {
+    "mixedSampleLabel": "Mixed script BiDi isolation",
+    "mixedSampleText": "Reading {{title}} · updated {{date}}",
+    "mixedArabicBookTitle": "مقدمة ابن خلدون (PDF)",
+    "mixedEnglishBookTitle": "Designing Data-Intensive Applications.pdf",
+    "pluralPreviewLabel": "Pluralization & Western digits"
+  },
+  "citations": {
+    "description": "Tap a citation chip to inspect the exact grounded passage in a native @expo/ui BottomSheet.",
+    "sheetTitle": "Grounded Source Passage",
+    "sheetSourceMeta": "{{title}} · {{page}}",
+    "sheetExcerpt": "Personal knowledge assistants earn trust by showing the exact passage behind every claim rather than hiding behind fluent summaries."
+  },
+  "asyncStates": {
+    "toggleOffline": "Toggle offline banner",
+    "modeContent": "Content",
+    "modeLoading": "Loading",
+    "modeEmpty": "Empty",
+    "modeError": "Error",
+    "contentReady": "All 4 async screen states and the non-blocking offline banner share one accessible primitive."
+  },
+  "form": {
+    "noteTitleLabel": "Note title",
+    "noteTitlePlaceholder": "e.g. Chapter 3 summary",
+    "noteTitleHelper": "Supports both English and Arabic input naturally.",
+    "apiKeyLabel": "Optional BYOK key (always LTR)",
+    "apiKeyPlaceholder": "sk-proj-...",
+    "apiKeyHelper": "Locked to left-to-right even in Arabic mode.",
+    "noteBodyLabel": "Study note",
+    "noteBodyPlaceholder": "Write a takeaway to test keyboard avoidance...",
+    "noteBodyError": "Enter at least 3 characters to save.",
+    "savedConfirmation": "Saved locally for preview: {{title}}"
+  },
+  "backend": {
+    "checking": "Checking /ready...",
+    "offline": "Local API not running (expected in standalone UI preview)",
+    "ready": "Status {{status}} ({{mode}} mode, {{ports}} ports)",
+    "contractsSummary": "{{dims}}D vectors · {{states}} ingestion states · {{maxMb}} MB / {{maxPages}} pages"
+  }
+}

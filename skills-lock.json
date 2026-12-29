@@ -14,6 +14,13 @@
       "source": "better-auth/skills",
       "sourceType": "github"
     },
+    "i18next-localization": {
+      "commit": "8e6aa1e7e4a7d23551c1c95bb302541662450c9f",
+      "computedHash": "0000eeba3d4aec2ebea86f24f89dd955bbf4c53ed8576e805bbb86db39ea52d8",
+      "skillPath": "skills/i18next-localization/SKILL.md",
+      "source": "i18next/i18next-cli",
+      "sourceType": "github"
+    },
     "maestro-mobile-testing": {
       "commit": "0233c6b7f38dceede83d23f6b43c7c2bf3cb1329",
       "computedHash": "22f173711f750342a36a2075f0730e1b932c0869edb53d1baa41a78425e58ea6",

@@ -12,6 +12,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_FILTER, APP_PIPE } from '@nestjs/core';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { validateApiEnv } from './config/env.schema.js';
+import { DatabaseModule } from './infrastructure/database/database.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 @Module({
@@ -20,6 +21,7 @@ import { HealthModule } from './modules/health/health.module.js';
       isGlobal: true,
       validate: validateApiEnv,
     }),
+    DatabaseModule,
     HealthModule,
   ],
   providers: [

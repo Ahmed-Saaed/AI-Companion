@@ -1,0 +1,36 @@
+{
+  "appName": "AI Companion",
+  "actions": {
+    "retry": "Retry",
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "submit": "Save note",
+    "open": "Open",
+    "switchToArabic": "العربية",
+    "switchToEnglish": "English"
+  },
+  "theme": {
+    "label": "Appearance",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "language": {
+    "label": "Language",
+    "en": "English",
+    "ar": "العربية"
+  },
+  "counts": {
+    "pages_one": "{{count}} page",
+    "pages_other": "{{count}} pages",
+    "sources_zero": "No sources yet",
+    "sources_one": "{{count}} source",
+    "sources_other": "{{count}} sources"
+  },
+  "citation": {
+    "pageShort": "p. {{page}}",
+    "accessibilityLabel": "Citation {{index}}: {{title}}, page {{page}}",
+    "accessibilityLabelNoPage": "Citation {{index}}: {{title}}"
+  }
+}
