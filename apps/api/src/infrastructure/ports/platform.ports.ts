@@ -149,9 +149,7 @@ export class AesGcmEnvelopeKeyring {
         Buffer.from(input.envelope.payloadIvBase64, 'base64'),
       );
       payloadDecipher.setAAD(aad);
-      payloadDecipher.setAuthTag(
-        Buffer.from(input.envelope.payloadAuthTagBase64, 'base64'),
-      );
+      payloadDecipher.setAuthTag(Buffer.from(input.envelope.payloadAuthTagBase64, 'base64'));
       const plaintext = Buffer.concat([
         payloadDecipher.update(Buffer.from(input.envelope.ciphertextBase64, 'base64')),
         payloadDecipher.final(),
@@ -164,10 +162,7 @@ export class AesGcmEnvelopeKeyring {
 }
 
 export type BackgroundJobTopic =
-  | 'document.ingest'
-  | 'space.reindex'
-  | 'resource.hard-purge'
-  | 'notification.push';
+  'document.ingest' | 'space.reindex' | 'resource.hard-purge' | 'notification.push';
 
 export interface EnqueueOutboxJobRequest {
   readonly topic: BackgroundJobTopic;

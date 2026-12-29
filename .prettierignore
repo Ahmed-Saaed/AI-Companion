@@ -1,0 +1,13 @@
+node_modules
+dist
+.expo
+android
+ios
+coverage
+pnpm-lock.yaml
+.agents
+docs
+images
+apps/mobile/assets
+*.md
+**/expo-env.d.ts

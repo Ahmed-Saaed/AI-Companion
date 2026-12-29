@@ -10,12 +10,12 @@ services:
       POSTGRES_PASSWORD: aicompanion_local_dev
       POSTGRES_DB: ai_companion
     ports:
-      - "5432:5432"
+      - '5432:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/docker/postgres/init-pgvector.sql:/docker-entrypoint-initdb.d/01-init-pgvector.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U aicompanion -d ai_companion"]
+      test: ['CMD-SHELL', 'pg_isready -U aicompanion -d ai_companion']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -24,13 +24,13 @@ services:
     image: redis:7-alpine
     container_name: ai-companion-redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes"]
+    command: ['redis-server', '--appendonly', 'yes']
     ports:
-      - "6379:6379"
+      - '6379:6379'
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -39,17 +39,17 @@ services:
     image: minio/minio:latest
     container_name: ai-companion-minio
     restart: unless-stopped
-    command: ["server", "/data", "--console-address", ":9001"]
+    command: ['server', '/data', '--console-address', ':9001']
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin_local_dev
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - '9000:9000'
+      - '9001:9001'
     volumes:
       - minio_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ['CMD', 'mc', 'ready', 'local']
       interval: 5s
       timeout: 5s
       retries: 10

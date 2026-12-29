@@ -2,10 +2,7 @@ import 'reflect-metadata';
 import { ConsoleLogger, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
-import {
-  FastifyAdapter,
-  type NestFastifyApplication,
-} from '@nestjs/platform-fastify';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
 import type { ApiEnv } from './config/env.schema.js';
 
@@ -16,26 +13,22 @@ export async function createApiApplication(): Promise<NestFastifyApplication> {
 
   // Note: When passing a custom HTTP adapter (FastifyAdapter), NestFactory options
   // MUST be the third argument so redacted JSON logging is not silently dropped.
-  const app = await NestFactory.create<NestFastifyApplication>(
-    AppModule,
-    fastifyAdapter,
-    {
-      logger: new ConsoleLogger({
-        json: true,
-        logLevels: ['log', 'warn', 'error', 'fatal'],
-        redact: [
-          'password',
-          'authorization',
-          'cookie',
-          'apiKey',
-          'plaintextApiKey',
-          'BYOK_MASTER_KEY_CURRENT',
-          'BYOK_MASTER_KEY_PREVIOUS',
-          'BETTER_AUTH_SECRET',
-        ],
-      }),
-    },
-  );
+  const app = await NestFactory.create<NestFastifyApplication>(AppModule, fastifyAdapter, {
+    logger: new ConsoleLogger({
+      json: true,
+      logLevels: ['log', 'warn', 'error', 'fatal'],
+      redact: [
+        'password',
+        'authorization',
+        'cookie',
+        'apiKey',
+        'plaintextApiKey',
+        'BYOK_MASTER_KEY_CURRENT',
+        'BYOK_MASTER_KEY_PREVIOUS',
+        'BETTER_AUTH_SECRET',
+      ],
+    }),
+  });
 
   const config = app.get<ConfigService<ApiEnv, true>>(ConfigService);
   const allowedOrigins = config

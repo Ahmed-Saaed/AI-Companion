@@ -65,3 +65,68 @@ Build a trustworthy personal knowledge assistant. The product must help users re
 - Evaluation tests for source recall, citation correctness, and unsupported-answer behavior.
 - End-to-end tests for upload-to-cited-answer and deletion.
 - Test large files, malformed files, duplicate uploads, provider timeouts, partial streams, and job retries.
+
+## Stack
+
+- **Monorepo**: `pnpm` hoisted workspace (`apps/mobile`, `apps/api`, `packages/shared`)
+- **Language / Runtime**: TypeScript `5.x` strict mode (`strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`), Node.js `22` LTS (ESM), Hermes
+- **Core frameworks**: Expo SDK `58+` (Expo Router, Redux Toolkit, RTK Query), NestJS `12` on Fastify, Drizzle ORM on Neon PostgreSQL `17` (`pgvector >= 0.8.0`), Better Auth, BullMQ on Redis, Cloudflare R2
+- **Contracts and testing**: Zod `4.6` in `@ai-companion/shared`, Vitest (`unplugin-swc` on API), Maestro E2E
+
+## Build approach
+
+**Tracer Bullet**: build each slice end to end through database, backend, and mobile screen so every slice works for real.
+
+## Commands
+
+```bash
+# Install dependencies
+pnpm install
+
+# Build shared contracts and API
+pnpm build
+
+# Typecheck all workspaces
+pnpm typecheck
+
+# Lint and format check
+pnpm lint
+pnpm format:check
+
+# Run tests
+pnpm test
+
+# Dev servers
+pnpm dev:api
+pnpm dev:worker
+pnpm dev:mobile
+```
+
+## Specs
+
+Stored in `docs/specs/`. Format: `docs/specs/NNNN-title/index.md` (with `rationale.md` and `verify.md` alongside).
+
+## Learning and code commentary
+
+- Add concise `why` comments in code explaining non obvious module boundaries, security invariants, schema constraints, and concurrency or parser limits.
+- Write a collapsible self quiz file at `docs/learning/NN-<slug>-question-bank.md` (`<details><summary>Show answer</summary>...</details>`) for each completed foundation feature and slice.
+
+## Git
+
+- integration: off
+
+## Agent skills
+
+Full verified inventory lives in [docs/SKILLS_MAP.md](docs/SKILLS_MAP.md). Project wide skills:
+- [vitest](.agents/skills/vitest/): `antfu/skills`, fast unit and contract test suites
+- [neon-drizzle](.agents/skills/neon-drizzle/): `neondatabase/ai-rules`, Drizzle ORM schemas, `pgvector` indexes, and Neon migrations
+- [nestjs](.agents/skills/nestjs/): `nestjs/agent-skills`, NestJS 12 ESM backend conventions
+- [nestjs-best-practices](.agents/skills/nestjs-best-practices/): `kadajett/agent-nestjs-skills`, NestJS architecture, dependency injection, and security review
+
+MCP servers: Neon (connected), Cloudflare (connected), Expo (connected)
+
+## Context files
+
+- [apps/api/AGENTS.md](apps/api/AGENTS.md): NestJS 12 Fastify API, headless worker, vendor ports, and backend skills
+- [apps/mobile/AGENTS.md](apps/mobile/AGENTS.md): Expo SDK 58+ mobile app, Redux Toolkit, bilingual RTL, and Expo CLI workflow
+- [packages/shared/AGENTS.md](packages/shared/AGENTS.md): Shared pure TypeScript domain types and Zod contracts

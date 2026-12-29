@@ -8,10 +8,7 @@
  */
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  EMBEDDING_VECTOR_DIMENSIONS,
-  type GenerationStreamEvent,
-} from '@ai-companion/shared';
+import { EMBEDDING_VECTOR_DIMENSIONS, type GenerationStreamEvent } from '@ai-companion/shared';
 import type { ApiEnv } from '../../config/env.schema.js';
 import {
   ALL_VENDOR_PORT_TOKENS,

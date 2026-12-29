@@ -12,12 +12,7 @@ export async function bootstrapWorkerContext(options?: {
     logger: new ConsoleLogger({
       json: true,
       logLevels: ['log', 'warn', 'error', 'fatal'],
-      redact: [
-        'apiKey',
-        'plaintextApiKey',
-        'BYOK_MASTER_KEY_CURRENT',
-        'BYOK_MASTER_KEY_PREVIOUS',
-      ],
+      redact: ['apiKey', 'plaintextApiKey', 'BYOK_MASTER_KEY_CURRENT', 'BYOK_MASTER_KEY_PREVIOUS'],
     }),
   });
 

@@ -112,9 +112,7 @@ describe('AI Companion NestJS 12 Fastify modular monolith scaffold', () => {
   });
 
   it('initializes and tears down the headless background worker context cleanly', async () => {
-    await expect(
-      bootstrapWorkerContext({ exitAfterInit: true }),
-    ).resolves.toBeUndefined();
+    await expect(bootstrapWorkerContext({ exitAfterInit: true })).resolves.toBeUndefined();
   });
 
   it('honors AbortSignal cancellation in LlmProviderPort, replays SSE events after sequence cursor, and signs Android public storage URLs', async () => {

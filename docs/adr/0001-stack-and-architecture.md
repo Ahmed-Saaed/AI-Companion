@@ -1,6 +1,6 @@
 # ADR 0001: Foundational Stack, Monorepo Topology, and Dual Mode Vendor Ports
 
-- **Status**: In Progress (governed by [Spec 0001](../specs/0001-stack-and-architecture/index.md))
+- **Status**: Accepted (governed by [Spec 0001](../specs/0001-stack-and-architecture/index.md))
 - **Date**: 2026-12-26 (scaffolded 2026-12-29)
 
 ## Canonical record

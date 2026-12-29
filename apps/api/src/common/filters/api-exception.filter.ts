@@ -44,9 +44,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const reply = ctx.getResponse<FastifyReply>();
     const request = ctx.getRequest<FastifyRequest>();
     const requestId =
-      typeof request?.id === 'string' && request.id.length > 0
-        ? request.id
-        : randomUUID();
+      typeof request?.id === 'string' && request.id.length > 0 ? request.id : randomUUID();
 
     if (exception instanceof HttpException) {
       const status = exception.getStatus();

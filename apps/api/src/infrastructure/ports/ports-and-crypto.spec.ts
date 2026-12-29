@@ -53,9 +53,7 @@ describe('Vendor port tokens, vector/Arabic normalizers, and BYOK envelope keyri
 
   it('normalizes Arabic tashkeel, tatweel, alef variants, alef maqsura, and taa marbuta while preserving bilingual tokens', () => {
     const input = '  كِتَابُ   الإِدارَةِ   وَالْحِكْمَـةِ  على   مَبْدَأٍ  RAG  ';
-    expect(normalizeArabicSearchText(input)).toBe(
-      'كتاب الاداره والحكمه علي مبدا RAG',
-    );
+    expect(normalizeArabicSearchText(input)).toBe('كتاب الاداره والحكمه علي مبدا RAG');
   });
 
   it('supports zero-downtime master key rotation (decrypting v1 envelopes after rotating to v2) and produces unique ciphertexts', () => {
@@ -163,16 +161,14 @@ describe('Vendor port tokens, vector/Arabic normalizers, and BYOK envelope keyri
         provider: 'openai',
         envelope: {
           ...envelope,
-          payloadAuthTagBase64: tamperBase64FirstByte(
-            envelope.payloadAuthTagBase64,
-          ),
+          payloadAuthTagBase64: tamperBase64FirstByte(envelope.payloadAuthTagBase64),
         },
       }),
     ).toThrow();
 
-    expect(
-      () => new AesGcmEnvelopeKeyring('v1', Buffer.from('short').toString('base64')),
-    ).toThrow(/32 bytes/);
+    expect(() => new AesGcmEnvelopeKeyring('v1', Buffer.from('short').toString('base64'))).toThrow(
+      /32 bytes/,
+    );
   });
 
   it('constructs NormalizedProviderException with typed error codes and retry flags', () => {

@@ -16,10 +16,7 @@ import {
 } from '@ai-companion/shared';
 import { useGetApiReadinessQuery } from '@/core/api/base-api';
 import { useAppDispatch, useAppSelector } from '@/core/store/hooks';
-import {
-  setQuotaModePreview,
-  setUiLanguage,
-} from '@/core/store/ui-preferences.slice';
+import { setQuotaModePreview, setUiLanguage } from '@/core/store/ui-preferences.slice';
 import { isRtlLanguage } from '@/shared/utils/direction';
 
 const COPY = {
@@ -49,9 +46,7 @@ const COPY = {
 
 export function FoundationShellScreen() {
   const dispatch = useAppDispatch();
-  const { language, quotaModePreview } = useAppSelector(
-    (state) => state.uiPreferences,
-  );
+  const { language, quotaModePreview } = useAppSelector((state) => state.uiPreferences);
   const { data: readiness, isFetching, isError, refetch } = useGetApiReadinessQuery();
 
   const rtl = isRtlLanguage(language);
@@ -62,20 +57,10 @@ export function FoundationShellScreen() {
   return (
     <SafeAreaView style={styles.safeArea}>
       <ScrollView contentContainerStyle={styles.container}>
-        <Text
-          style={[
-            styles.heading,
-            { textAlign, writingDirection: rtl ? 'rtl' : 'ltr' },
-          ]}
-        >
+        <Text style={[styles.heading, { textAlign, writingDirection: rtl ? 'rtl' : 'ltr' }]}>
           {text.heading}
         </Text>
-        <Text
-          style={[
-            styles.subtitle,
-            { textAlign, writingDirection: rtl ? 'rtl' : 'ltr' },
-          ]}
-        >
+        <Text style={[styles.subtitle, { textAlign, writingDirection: rtl ? 'rtl' : 'ltr' }]}>
           {text.subtitle}
         </Text>
 
@@ -92,20 +77,14 @@ export function FoundationShellScreen() {
             <Pressable
               accessibilityRole="button"
               onPress={() => dispatch(setQuotaModePreview('byok'))}
-              style={[
-                styles.chip,
-                quotaModePreview === 'byok' && styles.chipActive,
-              ]}
+              style={[styles.chip, quotaModePreview === 'byok' && styles.chipActive]}
             >
               <Text style={styles.chipText}>{text.quotaByok}</Text>
             </Pressable>
             <Pressable
               accessibilityRole="button"
               onPress={() => dispatch(setQuotaModePreview('managed'))}
-              style={[
-                styles.chip,
-                quotaModePreview === 'managed' && styles.chipActive,
-              ]}
+              style={[styles.chip, quotaModePreview === 'managed' && styles.chipActive]}
             >
               <Text style={styles.chipText}>{text.quotaManaged}</Text>
             </Pressable>
@@ -113,9 +92,7 @@ export function FoundationShellScreen() {
         </View>
 
         <View style={styles.card}>
-          <Text style={[styles.sectionTitle, { textAlign }]}>
-            {text.apiStatusLabel}
-          </Text>
+          <Text style={[styles.sectionTitle, { textAlign }]}>{text.apiStatusLabel}</Text>
           <Text style={[styles.bodyText, { textAlign }]}>
             {isFetching
               ? 'Checking...'
@@ -133,9 +110,7 @@ export function FoundationShellScreen() {
         </View>
 
         <View style={styles.card}>
-          <Text style={[styles.sectionTitle, { textAlign }]}>
-            {text.contractsLabel}
-          </Text>
+          <Text style={[styles.sectionTitle, { textAlign }]}>{text.contractsLabel}</Text>
           <Text style={[styles.bodyText, { textAlign }]}>
             Vector dimensions: {EMBEDDING_VECTOR_DIMENSIONS}
           </Text>

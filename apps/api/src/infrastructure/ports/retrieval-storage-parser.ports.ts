@@ -51,18 +51,21 @@ export interface VectorRetrievalPort {
  * PostgreSQL full text indexing and search match standard Arabic prose reliably.
  */
 export function normalizeArabicSearchText(input: string): string {
-  return input
-    .normalize('NFKC')
-    // Strip Arabic tashkeel diacritics (U+064B..U+065F, U+0670) and tatweel (U+0640)
-    .replace(/[\u0640\u064B-\u065F\u0670]/g, '')
-    // Unify alef variants (أ إ آ ٱ -> ا)
-    .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
-    // Unify alef maqsura to yaa (ى -> ي)
-    .replace(/\u0649/g, '\u064A')
-    // Unify taa marbuta to haa (ة -> ه)
-    .replace(/\u0629/g, '\u0647')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (
+    input
+      .normalize('NFKC')
+      // Strip Arabic tashkeel diacritics (U+064B..U+065F, U+0670) and tatweel (U+0640)
+      // Kept separate from the combining mark range to avoid misleading character class sequences.
+      .replace(/(?:\u0640|[\u064B-\u065F\u0670])/g, '')
+      // Unify alef variants (أ إ آ ٱ -> ا)
+      .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
+      // Unify alef maqsura to yaa (ى -> ي)
+      .replace(/\u0649/g, '\u064A')
+      // Unify taa marbuta to haa (ة -> ه)
+      .replace(/\u0629/g, '\u0647')
+      .replace(/\s+/g, ' ')
+      .trim()
+  );
 }
 
 export interface CreatePresignedUploadRequest {
@@ -87,9 +90,7 @@ export interface ObjectMetadataSnapshot {
 }
 
 export interface ObjectStoragePort {
-  createPresignedUpload(
-    request: CreatePresignedUploadRequest,
-  ): Promise<PresignedUploadInstruction>;
+  createPresignedUpload(request: CreatePresignedUploadRequest): Promise<PresignedUploadInstruction>;
   inspectUploadedObjectHeader(
     objectKey: string,
     headerByteCount: number,

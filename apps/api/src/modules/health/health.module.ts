@@ -4,10 +4,7 @@ import { InfrastructureStubsModule } from '../../infrastructure/stubs/infrastruc
 import { HealthController } from './health.controller.js';
 
 @Module({
-  imports: [
-    TerminusModule.forRoot({ gracefulShutdownTimeoutMs: 1000 }),
-    InfrastructureStubsModule,
-  ],
+  imports: [TerminusModule.forRoot({ gracefulShutdownTimeoutMs: 1000 }), InfrastructureStubsModule],
   controllers: [HealthController],
 })
 export class HealthModule {}

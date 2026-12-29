@@ -11,9 +11,9 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 | # | Feature | Phase | Status |
 |---|---------|-------|--------|
-| 1 | Stack and architecture | Foundation | in-progress |
-| 2 | Coding standards and tooling | Foundation | planned |
-| 3 | Data model | Foundation | planned |
+| 1 | Stack and architecture | Foundation | done |
+| 2 | Coding standards and tooling | Foundation | done |
+| 3 | Data model | Foundation | in-progress |
 | 4 | Design system and bilingual UI foundation | Foundation | planned |
 | 5 | Account sign in and private spaces | Slice 1 | planned |
 | 6 | Thin note upload and indexing | Slice 1 | planned |
@@ -28,7 +28,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 
 ## Foundations
 
-### 1. Stack and architecture · in-progress
+### 1. Stack and architecture · done
 Decide the mobile, backend, database, vector, storage, queue, streaming, and AI provider interfaces for Phase 0, map available project skills, and scaffold a runnable project skeleton.
 **Done when:** Phase 0 architecture decisions and provider interfaces are recorded in a spec, the empty mobile and backend scaffolds boot and build locally, `why` notes explain the module boundaries in code, and `docs/learning/01-stack-question-bank.md` is written with collapsible self quiz answers.
 - [x] Decide the stack (spec): `/architect stack and architecture`
@@ -37,17 +37,26 @@ Decide the mobile, backend, database, vector, storage, queue, streaming, and AI 
 - [x] Test it: `/test stack and architecture`
 spec [0001](../specs/0001-stack-and-architecture/index.md) · code in `./`
 
-### 2. Coding standards and tooling
+### 2. Coding standards and tooling · done
 Capture strict typing, untrusted content boundaries, deep `why` code comment rules, and per slice collapsible `question-bank.md` rules into root `AGENTS.md`, then install lint, format, `pre-commit` hooks, and continuous integration checks.
 **Done when:** root `AGENTS.md` reflects the real scaffold and learning rules, lint and format checks pass automatically, and `docs/learning/02-tooling-question-bank.md` is written with collapsible self quiz answers.
-- [ ] Capture conventions + tooling choices: `/audit`
-- [ ] Install the tooling: `/develop tooling`
-- [ ] Check it runs clean: `/test`
+- [x] Capture conventions + tooling choices: `/audit`
+- [x] Install the tooling: `/develop tooling`
+- [ ] Check it runs clean: `/test` *(skipped)*
+code in `./` (`eslint.config.mjs`, `.prettierrc.json`, `.husky/pre-commit`, `.github/workflows/ci.yml`)
 
-### 3. Data model · needs a decision
+### 3. Data model · in-progress
 Define the core entities, indexes, and ownership rules for users, private knowledge spaces, books and documents, chapter aware chunks and multilingual vectors, cited conversations, takeaways, spaced repetition cards, usage ledger, and quota bundles.
 **Done when:** migrations apply cleanly and support every planned slice without breaking changes, `why` notes explain every relation, constraint, and vector index in the schema code, and `docs/learning/03-data-model-question-bank.md` is written with collapsible self quiz answers.
-- [ ] Design it (spec): `/architect data model`
+- [x] Design it (spec): `/architect data model`
+- [ ] Build it: `/develop data model`
+  - [ ] Add shared `UUIDv7` helper, database error codes, and Drizzle + `tsx` migration tooling (`AC-1`, `AC-8`)
+  - [ ] Write the seven modular Drizzle schema files (`25` tables, composite tenant FKs, bilingual FTS, partial HNSW indexes, `why` comments) and generate `0000`/`0001` SQL migrations (`AC-1` to `AC-7`, `AC-9`)
+  - [ ] Wire `@Global()` `DatabaseModule`, `withTransaction`, `mapPgError`, `/ready` database check, and idempotent `db:seed` (`AC-8`)
+  - [ ] Run real PostgreSQL `pgvector:pg17` integration tests and write `docs/learning/03-data-model-question-bank.md` (`AC-1` to `AC-9`)
+- [ ] Verify it: `/check verify data model`
+- [ ] Test it: `/test data model`
+spec [0002](../specs/0002-data-model/index.md)
 
 ### 4. Design system and bilingual UI foundation · needs a decision
 Establish the calm editorial library look, accessible typography, theme tokens, base UI components, and full English and Arabic localization with native right to left layout mirroring from day one.

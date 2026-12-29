@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  setQuotaModePreview,
-  setUiLanguage,
-  uiPreferencesSlice,
-} from './ui-preferences.slice';
+import { setQuotaModePreview, setUiLanguage, uiPreferencesSlice } from './ui-preferences.slice';
 import { isRtlLanguage } from '@/shared/utils/direction';
 
 describe('mobile uiPreferencesSlice and bilingual RTL direction helpers', () => {
@@ -28,10 +24,7 @@ describe('mobile uiPreferencesSlice and bilingual RTL direction helpers', () => 
 
   it('toggles quota mode preview between free BYOK and managed paid allowance', () => {
     const initial = uiPreferencesSlice.getInitialState();
-    const managed = uiPreferencesSlice.reducer(
-      initial,
-      setQuotaModePreview('managed'),
-    );
+    const managed = uiPreferencesSlice.reducer(initial, setQuotaModePreview('managed'));
     expect(managed.quotaModePreview).toBe('managed');
 
     const byok = uiPreferencesSlice.reducer(managed, setQuotaModePreview('byok'));

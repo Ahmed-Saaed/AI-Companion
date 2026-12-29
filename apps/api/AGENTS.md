@@ -1,0 +1,71 @@
+# apps/api
+
+## Overview
+
+This workspace is the NestJS 12 backend modular monolith on Fastify (`@ai-companion/api`). It runs both the HTTP and Server Sent Events API (`src/main.ts`) and the headless background worker (`src/worker.ts`) for ingestion, outbox relay, and deletion jobs.
+
+## Key files
+
+| File | Owns |
+|---|---|
+| `src/main.ts` | Fastify HTTP server bootstrap, `/v1/*` API prefix, graceful shutdown |
+| `src/worker.ts` | Headless `NestFactory.createApplicationContext` worker entrypoint |
+| `src/app.module.ts` | Root HTTP Nest module wiring config, stubs or live adapters, and domain modules |
+| `src/worker.module.ts` | Root worker Nest module for background queues and outbox processing |
+| `src/config/env.schema.ts` | Zod environment validation schema for API and worker startup |
+| `src/infrastructure/ports/` | Ten `Symbol.for(...)` injection tokens and pure TypeScript vendor port interfaces |
+| `src/infrastructure/stubs/infrastructure-stubs.module.ts` | Deterministic offline stub bindings for local dev and CI without external API keys |
+| `src/common/filters/api-exception.filter.ts` | Standard typed JSON error envelope mapper |
+| `src/modules/health/health.controller.ts` | `@nestjs/terminus` `/health` and `/ready` probes |
+
+## Commands
+
+```bash
+# Build
+pnpm --filter @ai-companion/api build
+
+# Typecheck
+pnpm --filter @ai-companion/api typecheck
+
+# Test (Vitest with unplugin-swc)
+pnpm --filter @ai-companion/api test
+
+# Dev HTTP API
+pnpm --filter @ai-companion/api start:dev
+
+# Dev headless worker
+pnpm --filter @ai-companion/api start:worker:dev
+```
+
+## Conventions
+
+- Domain services in `src/modules/*` depend only on `Symbol.for(...)` tokens and port interfaces from `src/infrastructure/ports/`, never on vendor SDK classes directly.
+- Runs as native Node.js 22 ESM (`"type": "module"` with `NodeNext`). Use `.js` extensions on relative imports and use value imports (not `import type`) for NestJS injected classes so decorator metadata survives compilation.
+- Validate all inputs, outputs, and structured model outputs with Zod schemas from `@ai-companion/shared`.
+- Better Auth handles authentication on `/api/auth/*` (replacing `@nestjs/authentication`); `nestjs-pino` redacted JSON logs and Sentry handle telemetry (replacing `@nestjs/observe`); a custom `DRIZZLE_DB` `pg` Pool provider connects Neon and local Docker Postgres identically.
+- Add concise `why` comments explaining non obvious module boundaries, security invariants, and parser or concurrency limits.
+
+## Gotchas
+
+- Vitest must keep `unplugin-swc` enabled in `vitest.config.ts` so TypeScript decorator metadata (`design:paramtypes`) is preserved for NestJS dependency injection.
+- Build `@ai-companion/shared` before running `apps/api` commands when shared contracts change, because Node ESM resolves `@ai-companion/shared` from its compiled `dist/` directory.
+
+## Agent skills
+
+- [nestjs](../../.agents/skills/nestjs/): `nestjs/agent-skills`, NestJS 12 ESM project structure and module conventions
+- [nestjs-feature](../../.agents/skills/nestjs-feature/): `nestjs/agent-skills`, HTTP controllers, Zod validation pipes, error bodies, and SSE
+- [nestjs-data](../../.agents/skills/nestjs-data/): `nestjs/agent-skills`, repository and transaction boundaries (paired with custom `DRIZZLE_DB` Pool)
+- [nestjs-auth](../../.agents/skills/nestjs-auth/): `nestjs/agent-skills`, guard ordering reference only (do not install `@nestjs/authentication`; use Better Auth)
+- [nestjs-production](../../.agents/skills/nestjs-production/): `nestjs/agent-skills`, `@nestjs/config`, `@nestjs/terminus`, throttling, and graceful shutdown
+- [nestjs-testing](../../.agents/skills/nestjs-testing/): `nestjs/agent-skills`, `@nestjs/testing` and Vitest patterns
+- [nestjs-best-practices](../../.agents/skills/nestjs-best-practices/): `kadajett/agent-nestjs-skills`, NestJS architecture, dependency injection, and security review
+- [neon-drizzle](../../.agents/skills/neon-drizzle/): `neondatabase/ai-rules`, Drizzle ORM schemas, `pgvector` indexes, and Neon migrations
+- [better-auth-best-practices](../../.agents/skills/better-auth-best-practices/): `better-auth/skills`, Better Auth server and Drizzle adapter setup
+- [better-auth-security-best-practices](../../.agents/skills/better-auth-security-best-practices/): `better-auth/skills`, CSRF, trusted origins, rate limiting, and session hardening
+- [vitest](../../.agents/skills/vitest/): `antfu/skills`, unit and integration test suites
+
+## Related specs
+
+- [Spec 0001: Stack and architecture](../../docs/specs/0001-stack-and-architecture/index.md)
+
+_Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

@@ -26,9 +26,7 @@ export const apiEnvSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().max(65535).default(3000),
     ADAPTER_MODE: z.enum(['stub', 'live']).default('stub'),
-    CORS_ALLOWED_ORIGINS: z
-      .string()
-      .default('http://localhost:8081,ai-companion://'),
+    CORS_ALLOWED_ORIGINS: z.string().default('http://localhost:8081,ai-companion://'),
     DATABASE_URL: z
       .string()
       .default('postgresql://aicompanion:aicompanion_local_dev@localhost:5432/ai_companion'),
@@ -58,10 +56,9 @@ export const apiEnvSchema = z
     BYOK_MASTER_KEY_PREVIOUS: z
       .string()
       .optional()
-      .refine(
-        (val) => !val || Buffer.from(val, 'base64').byteLength === 32,
-        { message: 'BYOK_MASTER_KEY_PREVIOUS must be empty or 32-byte base64' },
-      ),
+      .refine((val) => !val || Buffer.from(val, 'base64').byteLength === 32, {
+        message: 'BYOK_MASTER_KEY_PREVIOUS must be empty or 32-byte base64',
+      }),
     OPENAI_API_KEY: z.string().optional(),
   })
   .superRefine((env, ctx) => {

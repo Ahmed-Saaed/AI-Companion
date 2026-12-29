@@ -61,10 +61,7 @@ export type AiProviderId = (typeof AI_PROVIDERS)[number];
  */
 export const EMBEDDING_VECTOR_DIMENSIONS = 1536 as const;
 
-export const EMBEDDING_MODELS = [
-  'text-embedding-3-small',
-  'gemini-embedding-001',
-] as const;
+export const EMBEDDING_MODELS = ['text-embedding-3-small', 'gemini-embedding-001'] as const;
 export type EmbeddingModelId = (typeof EMBEDDING_MODELS)[number];
 
 export const ACCOUNT_QUOTA_MODES = ['managed', 'byok'] as const;

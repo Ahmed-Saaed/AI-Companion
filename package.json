@@ -9,9 +9,33 @@
   "scripts": {
     "build": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api build",
     "typecheck": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api typecheck && pnpm --filter @ai-companion/mobile typecheck",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "test": "pnpm --filter @ai-companion/shared test && pnpm --filter @ai-companion/api test",
     "dev:api": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api start:dev",
     "dev:worker": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api start:worker:dev",
-    "dev:mobile": "pnpm --filter @ai-companion/mobile start"
+    "dev:mobile": "pnpm --filter @ai-companion/mobile start",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,mts,cts,js,mjs,cjs}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,yml,yaml}": [
+      "prettier --write"
+    ]
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
+    "typescript-eslint": "^8.77.0"
   }
 }
