@@ -1,0 +1,17 @@
+{
+  "name": "ai-companion-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "build": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api build",
+    "typecheck": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api typecheck && pnpm --filter @ai-companion/mobile typecheck",
+    "test": "pnpm --filter @ai-companion/shared test && pnpm --filter @ai-companion/api test",
+    "dev:api": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api start:dev",
+    "dev:worker": "pnpm --filter @ai-companion/shared build && pnpm --filter @ai-companion/api start:worker:dev",
+    "dev:mobile": "pnpm --filter @ai-companion/mobile start"
+  }
+}

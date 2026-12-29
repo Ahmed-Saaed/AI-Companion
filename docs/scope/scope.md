@@ -1,0 +1,147 @@
+# Scope: AI Companion
+
+A bilingual (English and Arabic) mobile personal knowledge and memory companion for books, documents, and notes. You upload your sources into private spaces, ask grounded questions with verifiable citations, distill chapter takeaways, and retain what you learn through daily spaced repetition cards, sold as a paid Android app with a starter quota and optional in app quota bundles.
+
+**Build approach:** Tracer Bullet (build each slice end to end through database, backend, and mobile screen so every slice works for real).
+**Workflow:** Beta (after develop, run check verify on the real app, then test). The project default level of rigor. `/architect` is the recommended first stop for a feature with a real decision, but skippable when you already know the build. Any feature can carry its own tag (e.g. `· GA`) to do more or less.
+
+_These are recommendations to keep your build orderly, not requirements. Skip anything that does not fit: if you already know how to build a feature, use `/develop` and skip `/architect`. You decide when a feature is `done`._
+
+## At a glance
+
+| # | Feature | Phase | Status |
+|---|---------|-------|--------|
+| 1 | Stack and architecture | Foundation | in-progress |
+| 2 | Coding standards and tooling | Foundation | planned |
+| 3 | Data model | Foundation | planned |
+| 4 | Design system and bilingual UI foundation | Foundation | planned |
+| 5 | Account sign in and private spaces | Slice 1 | planned |
+| 6 | Thin note upload and indexing | Slice 1 | planned |
+| 7 | Grounded streaming chat and citations | Slice 1 | planned |
+| 8 | Book ingestion for PDF and EPUB | Slice 2 | planned |
+| 9 | Conversation history and saved bookmarks | Slice 3 | planned |
+| 10 | Bilingual semantic search | Slice 3 | planned |
+| 11 | Chapter and topic takeaways | Slice 4 | planned |
+| 12 | Spaced repetition flashcards and daily review | Slice 4 | planned |
+| 13 | Usage quotas and store top up bundles | Slice 5 | planned |
+| 14 | Complete deletion and personal data export | Slice 5 | planned |
+
+## Foundations
+
+### 1. Stack and architecture · in-progress
+Decide the mobile, backend, database, vector, storage, queue, streaming, and AI provider interfaces for Phase 0, map available project skills, and scaffold a runnable project skeleton.
+**Done when:** Phase 0 architecture decisions and provider interfaces are recorded in a spec, the empty mobile and backend scaffolds boot and build locally, `why` notes explain the module boundaries in code, and `docs/learning/01-stack-question-bank.md` is written with collapsible self quiz answers.
+- [x] Decide the stack (spec): `/architect stack and architecture`
+- [x] Scaffold from the decision: `/develop stack and architecture`
+- [x] Verify it: `/check verify stack and architecture`
+- [x] Test it: `/test stack and architecture`
+spec [0001](../specs/0001-stack-and-architecture/index.md) · code in `./`
+
+### 2. Coding standards and tooling
+Capture strict typing, untrusted content boundaries, deep `why` code comment rules, and per slice collapsible `question-bank.md` rules into root `AGENTS.md`, then install lint, format, `pre-commit` hooks, and continuous integration checks.
+**Done when:** root `AGENTS.md` reflects the real scaffold and learning rules, lint and format checks pass automatically, and `docs/learning/02-tooling-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Capture conventions + tooling choices: `/audit`
+- [ ] Install the tooling: `/develop tooling`
+- [ ] Check it runs clean: `/test`
+
+### 3. Data model · needs a decision
+Define the core entities, indexes, and ownership rules for users, private knowledge spaces, books and documents, chapter aware chunks and multilingual vectors, cited conversations, takeaways, spaced repetition cards, usage ledger, and quota bundles.
+**Done when:** migrations apply cleanly and support every planned slice without breaking changes, `why` notes explain every relation, constraint, and vector index in the schema code, and `docs/learning/03-data-model-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect data model`
+
+### 4. Design system and bilingual UI foundation · needs a decision
+Establish the calm editorial library look, accessible typography, theme tokens, base UI components, and full English and Arabic localization with native right to left layout mirroring from day one.
+**Done when:** `design.md` defines type, color, spacing, and states, base components switch cleanly between English left to right and Arabic right to left with proper keyboard and focus behavior, `why` notes explain layout decisions in code, and `docs/learning/04-design-system-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect design system and bilingual UI foundation`
+
+## Slice 1: Core knowledge thread
+
+### 5. Account sign in and private spaces · needs a decision · GA
+Authenticate the user, manage secure sessions, and let them create, rename, and archive private knowledge spaces with strict per user authorization on every request in English and Arabic.
+**Done when:** a user can sign in and manage private spaces on mobile, automated horizontal privilege tests prove one user can never read another user's space, `why` notes explain every auth guard, and `docs/learning/05-auth-spaces-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect account sign in and private spaces`
+
+### 6. Thin note upload and indexing · needs a decision
+Prove the ingestion pipe end to end with plain text and Markdown files: validate file signatures server side, store files privately, chunk and generate multilingual embeddings in an idempotent background job, and display live processing states.
+**Done when:** a user can upload a plain text or Markdown source in English or Arabic and watch it move cleanly from uploaded through indexed (or retryable failed), `why` notes explain idempotency and chunk boundaries, and `docs/learning/06-thin-ingestion-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect thin note upload and indexing`
+
+### 7. Grounded streaming chat and citations · needs a decision
+Complete the walking skeleton loop: retrieve authorized chunks from the selected space, fence untrusted source text against prompt injection, stream a grounded answer (or state clearly when evidence is missing), and let the user tap any citation to inspect the exact source passage.
+**Done when:** a user asks a question and sees smooth incremental streaming with tappable citations backed by an initial retrieval evaluation dataset, reconnects recover cleanly from network drops, `why` notes explain prompt fencing and stream recovery, and `docs/learning/07-streaming-rag-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect grounded streaming chat and citations`
+
+## Slice 2: Books and rich ingestion
+
+### 8. Book ingestion for PDF and EPUB · needs a decision
+Thicken ingestion to handle full length digital PDF books and EPUB ebooks with chapter, section, and page provenance, upload progress and cancellation, clear detection of image only scanned PDFs, parser resource limits, and a push notification when a long book finishes indexing.
+**Done when:** multi chapter PDF and EPUB books index reliably with accurate page and chapter citations, scanned image PDFs fail gracefully with a clear message, background completion sends a push notification, `why` notes explain parser safety limits, and `docs/learning/08-book-ingestion-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect book ingestion for PDF and EPUB`
+
+## Slice 3: Discovery and saved knowledge
+
+### 9. Conversation history and saved bookmarks
+Let users revisit past conversation threads per space, keep unsent message drafts safe locally across app restarts, and save valuable cited answers or book passages into a personal saved knowledge collection.
+**Done when:** past threads paginate smoothly without loading huge histories into memory, unsent drafts survive app backgrounding, saved items link back to their original citations in English and Arabic, `why` notes explain local cache rules, and `docs/learning/09-history-saved-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Build it: `/develop conversation history and saved bookmarks`
+
+### 10. Bilingual semantic search · needs a decision
+Let users search across books and notes in a knowledge space by concept or exact term in English and Arabic, even when they do not remember the exact wording, and open the matching chapter or passage directly.
+**Done when:** concept and exact term queries return authorized ranked excerpts with book, chapter, and page metadata, evaluation tests confirm bilingual recall quality, `why` notes explain ranking choices, and `docs/learning/10-semantic-search-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect bilingual semantic search`
+
+## Slice 4: Active memory
+
+### 11. Chapter and topic takeaways · needs a decision
+Distill a book chapter or uploaded document into structured core ideas, mental models, and key takeaways, with every point anchored to real citations from the text rather than ungrounded model summary.
+**Done when:** a user can generate, read, and save cited chapter or document takeaways in English or Arabic without fabricating unsupported claims, `why` notes explain long chapter context budgeting, and `docs/learning/11-takeaways-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect chapter and topic takeaways`
+
+### 12. Spaced repetition flashcards and daily review · needs a decision
+Turn saved bookmarks, chapter takeaways, or cited passages into active recall flashcards (prompt, grounded answer, and source link), schedule reviews automatically right before forgetting sets in, and send optional daily review push reminders.
+**Done when:** a user can create or generate grounded cards from their sources, complete a daily review session that updates card intervals accurately, manage reminder notifications, read `why` notes on the scheduling math in code, and study `docs/learning/12-spaced-repetition-question-bank.md` with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect spaced repetition flashcards and daily review`
+
+## Slice 5: Store quotas and privacy
+
+### 13. Usage quotas and store top up bundles · needs a decision · GA
+Meter ingestion pages, tokens, and estimated provider cost per user, enforce the starter allowance included with the paid Android store download, display clear usage progress, and verify in app quota bundle purchases server side to add capacity safely.
+**Done when:** requests stop gracefully when quota is reached, duplicate purchase receipts are handled idempotently without double crediting, usage meters render clearly in English and Arabic, `why` notes explain ledger safety and receipt verification, and `docs/learning/13-quotas-bundles-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect usage quotas and store top up bundles`
+
+### 14. Complete deletion and personal data export · needs a decision · GA
+Guarantee that deleting a book, a space, or an entire user account removes original storage files, extracted chunks, vectors, takeaways, flashcards, and caches, and allow users to export their saved knowledge and flashcards for store privacy compliance.
+**Done when:** deleted sources immediately disappear from search and chat and finish full background storage and vector purge with retry safety, account deletion and data export meet mobile store rules, `why` notes explain transactional purge stages, and `docs/learning/14-deletion-export-question-bank.md` is written with collapsible self quiz answers.
+- [ ] Design it (spec): `/architect complete deletion and personal data export`
+
+## Deferred
+Out of scope for the first release pass, kept here so the plan stays honest.
+- **Grounded recall quizzes and explain it back coach**: free text self testing graded against cited book passages · needs a decision
+- **Daily knowledge resurfacer**: cross book connection feed that pairs older highlights with new uploads · needs a decision
+- **Scanned book OCR and camera page capture**: text recognition for image only PDFs and photos of paper book pages · needs a decision
+- **Word DOCX ingestion**: office document extraction and formatting normalization · needs a decision
+- **iOS store release and billing parity**: Apple store packaging and in app quota bundle verification · needs a decision · GA
+- **Public marketing site and telemetry**: web landing page, legal pages, and production crash analytics · needs a decision
+
+## Legend
+
+**The decision box.** Every feature with an open technical or design choice carries one task whose label ends with `(spec)`. Its wording varies (`Design it (spec)` normally, `Decide the stack (spec)` on Stack and architecture), so skills locate it by that `(spec)` suffix, never by an exact label. Every other box is an execution box and `/architect` never ticks one.
+
+**Feature lifecycle**: the scope updates as a feature moves; each row is what it shows and who sets it:
+
+| State | Set by | The feature shows |
+|---|---|---|
+| `planned` · needs a decision | `/scope` | one box: `Design it (spec): /architect <feature>` |
+| `in-progress` (designed) | **`/architect` at spec capture** | `Design it` ticked; spec linked; `Build it: /develop <feature>` + **2 to 5 milestones**; the tier's closing boxes (`Verify it` Alpha+, `Test it` Beta+, `Review it` + `Document it` GA); any surfaced follow up enrolled |
+| `in-progress` (building) | `/develop` | milestone boxes tick one by one; code pointer filled |
+| `in-progress` (verified) | `/check verify` | `Build it` + milestones ticked; `Verify it` ticked |
+| `done` | **you, when you decide it is** (any skill sets it when you say so); `/sync` reconciles | boxes you ran ticked, skipped ones marked skipped; the tier's last stage (`Prototype` after `/develop`, `Alpha` after `/check verify`, `Beta` and `GA` after `/test`) is the suggested point to call it done; `/sync` captures conventions |
+
+- **Next step** = the first unticked box (always a command or a tracked milestone).
+- **needs a decision** = run `/architect` first; otherwise straight to `/develop` (or `/audit` for standards and tooling). The tag drops once the spec is captured.
+- **Atomic build tasks live in the spec's `## Build plan`, not here**: the scope carries only the milestone rollup.
+- **Status** `planned` moves to `in-progress` then `done`, plus `existing` (built before the workflow) and `dropped` (removed from scope, kept for history).
+- **Approach tag** beside a heading (e.g. `· Facade`) overrides the project default for that feature; no tag inherits it.
+- **Workflow tier tag** beside a heading (e.g. `· GA`, `· Prototype`) sets that one feature's rigor above or below the project default; no tag inherits the default. It decides the feature's check boxes and each skill's next suggestion.
+- **Workflow** (header line) is the project default, what runs after `/develop`: **Prototype** = nothing (trust develop's own build time self check); **Alpha** = `/check verify`; **Beta** = `/check verify` then `/test`; **GA** = adds a fresh model `/check review` then `/document`. A feature built on an unratified decision (an `Assumed` spec) stays flagged, but that never blocks `done`.
+- **Pointer line** (`spec <n> · code in <path>`): the spec link added by `/architect`, the code path by `/develop`.
