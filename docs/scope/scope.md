@@ -13,8 +13,8 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 |---|---------|-------|--------|
 | 1 | Stack and architecture | Foundation | done |
 | 2 | Coding standards and tooling | Foundation | done |
-| 3 | Data model | Foundation | in-progress |
-| 4 | Design system and bilingual UI foundation | Foundation | in-progress |
+| 3 | Data model | Foundation | done |
+| 4 | Design system and bilingual UI foundation | Foundation | done |
 | 5 | Account sign in and private spaces | Slice 1 | in-progress |
 | 6 | Thin note upload and indexing | Slice 1 | planned |
 | 7 | Grounded streaming chat and citations | Slice 1 | planned |
@@ -45,7 +45,7 @@ Capture strict typing, untrusted content boundaries, deep `why` code comment rul
 - [ ] Check it runs clean: `/test` *(skipped)*
 code in `./` (`eslint.config.mjs`, `.prettierrc.json`, `.husky/pre-commit`, `.github/workflows/ci.yml`)
 
-### 3. Data model · in-progress
+### 3. Data model · done
 Define the core entities, indexes, and ownership rules for users, private knowledge spaces, books and documents, chapter aware chunks and multilingual vectors, cited conversations, takeaways, spaced repetition cards, usage ledger, and quota bundles.
 **Done when:** migrations apply cleanly and support every planned slice without breaking changes, `why` notes explain every relation, constraint, and vector index in the schema code, and `docs/learning/03-data-model-question-bank.md` is written with collapsible self quiz answers.
 - [x] Design it (spec): `/architect data model`
@@ -58,18 +58,18 @@ Define the core entities, indexes, and ownership rules for users, private knowle
 - [x] Test it: `/test data model`
 spec [0002](../specs/0002-data-model/index.md) · code in `apps/api/src/infrastructure/database/` (`apps/api/drizzle/`, `packages/shared/src/id.ts`)
 
-### 4. Design system and bilingual UI foundation · in-progress
+### 4. Design system and bilingual UI foundation · done
 Establish the calm editorial library look, accessible typography, theme tokens, base UI components, and full English and Arabic localization with native right to left layout mirroring from day one.
 **Done when:** `design.md` defines type, color, spacing, and states, base components switch cleanly between English left to right and Arabic right to left with proper keyboard and focus behavior, `why` notes explain layout decisions in code, and `docs/learning/04-design-system-question-bank.md` is written with collapsible self quiz answers.
 - [x] Design it (spec): `/architect design system and bilingual UI foundation`
-- [ ] Build it: `/develop design system and bilingual UI foundation`
-  - [ ] Author `docs/ux/design.md`, install Expo SDK 58 dependencies, and configure dark splash in `app.json` (`AC-1`, `AC-2`, `AC-4`, `AC-5`, `AC-7`)
-  - [ ] Wire synchronous `expo-sqlite` preference storage, `ThemeProvider`, root provider hierarchy, and `i18next` live RTL bilingual engine (`AC-2`, `AC-3`, `AC-4`, `AC-5`, `AC-7`, `AC-8`)
-  - [ ] Build the base editorial component kit in `apps/mobile/src/shared/ui/` with `48dp` touch targets, `StatusBadge`, `CitationChip`, and `@expo/ui` `BottomSheet` (`AC-6`, `AC-7`, `AC-8`)
-  - [ ] Upgrade the foundation screen into the Bilingual Design System Showcase, wire mobile Vitest into `pnpm test`, and write `docs/learning/04-design-system-question-bank.md` (`AC-9`)
-- [ ] Verify it: `/check verify design system and bilingual UI foundation`
-- [ ] Test it: `/test design system and bilingual UI foundation`
-spec [0003](../specs/0003-design-system-bilingual-ui/index.md)
+- [x] Build it: `/develop design system and bilingual UI foundation`
+  - [x] Author `docs/ux/design.md`, install Expo SDK 58 dependencies, and configure dark splash in `app.json` (`AC-1`, `AC-2`, `AC-4`, `AC-5`, `AC-7`)
+  - [x] Wire synchronous `expo-sqlite` preference storage, `ThemeProvider`, root provider hierarchy, and `i18next` live RTL bilingual engine (`AC-2`, `AC-3`, `AC-4`, `AC-5`, `AC-7`, `AC-8`)
+  - [x] Build the base editorial component kit in `apps/mobile/src/shared/ui/` with `48dp` touch targets, `StatusBadge`, `CitationChip`, and `@expo/ui` `BottomSheet` (`AC-6`, `AC-7`, `AC-8`)
+  - [x] Upgrade the foundation screen into the Bilingual Design System Showcase, wire mobile Vitest into `pnpm test`, and write `docs/learning/04-design-system-question-bank.md` (`AC-9`)
+- [ ] Verify it: `/check verify design system and bilingual UI foundation` *(skipped)*
+- [ ] Test it: `/test design system and bilingual UI foundation` *(skipped)*
+spec [0003](../specs/0003-design-system-bilingual-ui/index.md) · code in `apps/mobile/src/` (`docs/ux/design.md`, `apps/mobile/src/core/theme/`, `apps/mobile/src/core/i18n/`, `apps/mobile/src/core/storage/`, `apps/mobile/src/shared/ui/`, `apps/mobile/src/features/foundation/`)
 
 ## Slice 1: Core knowledge thread
 
