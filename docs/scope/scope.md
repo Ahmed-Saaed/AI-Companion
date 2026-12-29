@@ -16,7 +16,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 3 | Data model | Foundation | done |
 | 4 | Design system and bilingual UI foundation | Foundation | done |
 | 5 | Account sign in and private spaces | Slice 1 | in-progress |
-| 6 | Thin note upload and indexing | Slice 1 | planned |
+| 6 | Thin note upload and indexing | Slice 1 | in-progress |
 | 7 | Grounded streaming chat and citations | Slice 1 | planned |
 | 8 | Book ingestion for PDF and EPUB | Slice 2 | planned |
 | 9 | Conversation history and saved bookmarks | Slice 3 | planned |
@@ -88,10 +88,18 @@ Authenticate the user, manage secure sessions, and let them create, rename, and 
 - [ ] Document it: `/document account sign in and private spaces`
 spec [0004](../specs/0004-account-sign-in-private-spaces/index.md)
 
-### 6. Thin note upload and indexing · needs a decision
+### 6. Thin note upload and indexing · in-progress
 Prove the ingestion pipe end to end with plain text and Markdown files: validate file signatures server side, store files privately, chunk and generate multilingual embeddings in an idempotent background job, and display live processing states.
 **Done when:** a user can upload a plain text or Markdown source in English or Arabic and watch it move cleanly from uploaded through indexed (or retryable failed), `why` notes explain idempotency and chunk boundaries, and `docs/learning/06-thin-ingestion-question-bank.md` is written with collapsible self quiz answers.
-- [ ] Design it (spec): `/architect thin note upload and indexing`
+- [x] Design it (spec): `/architect thin note upload and indexing`
+- [ ] Build it: `/develop thin note upload and indexing`
+  - [ ] Add shared failure codes, closed document and chunk Zod contracts, language detection, Arabic normalizer, `AI_PROVIDER_MODE`, and `ApiExceptionFilter` details passthrough (`AC-1`, `AC-3`)
+  - [ ] Implement live `S3ObjectStorageAdapter`, strict `IngestionValidationService`, and `DocumentsModule` endpoints (`upload-url`, `finalize`, `POST /notes`, list, detail, chunks, `retry`, `DELETE`) with locked quota checks (`AC-2`, `AC-3`, `AC-4`, `AC-7`)
+  - [ ] Wire `MarkdownChunkerService`, OpenAI and Gemini embedding adapters, Redis woken `OutboxRelayService`, and BullMQ ingestion and purge processors in `worker.ts` (`AC-5`, `AC-6`, `AC-7`)
+  - [ ] Build bilingual Space Library, Add Note sheet (Expo SDK 58 `File`/`UploadTask` + Quick Note drafts), duplicate dialog, and Note Detail with Chunk Preview in `apps/mobile`, then run PostgreSQL, MinIO, Redis, and unit tests plus `docs/learning/06-thin-ingestion-question-bank.md` (`AC-8`, `AC-9`)
+- [ ] Verify it: `/check verify thin note upload and indexing`
+- [ ] Test it: `/test thin note upload and indexing`
+spec [0005](../specs/0005-thin-note-upload-indexing/index.md)
 
 ### 7. Grounded streaming chat and citations · needs a decision
 Complete the walking skeleton loop: retrieve authorized chunks from the selected space, fence untrusted source text against prompt injection, stream a grounded answer (or state clearly when evidence is missing), and let the user tap any citation to inspect the exact source passage.
