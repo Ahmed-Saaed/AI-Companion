@@ -85,4 +85,16 @@ export const SYSTEM_LIMITS = {
   parserWorkerMaxHeapMb: 256,
   parserMaxConcurrentThreadsPerWorker: 2,
   deletionHardPurgeSlaHours: 24,
+  /**
+   * WHY FEATURE 5 SPACE AND CREDENTIAL LIMITS LIVE IN THE SHARED SYSTEM_LIMITS:
+   * The 20 active space cap, the name and description ceilings, and the password bounds are
+   * enforced twice: NestJS Zod validation rejects a bad request, and apps/mobile disables the
+   * create button before it ever leaves the phone. One source keeps both honest (Spec 0004 AC-1).
+   */
+  maxActiveSpacesPerUser: 20,
+  maxSpaceNameLength: 80,
+  maxSpaceDescriptionLength: 300,
+  maxUserNameLength: 80,
+  minPasswordLength: 8,
+  maxPasswordLength: 128,
 } as const;
