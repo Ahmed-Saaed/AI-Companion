@@ -178,6 +178,7 @@ export const pushTokens = pgTable(
       .references(() => user.id, { onDelete: 'cascade' }),
     expoPushToken: text('expo_push_token').notNull().unique(),
     platform: text('platform').notNull(),
+    bookNotificationsEnabled: boolean('book_notifications_enabled').notNull().default(true),
     dailyReminderEnabled: boolean('daily_reminder_enabled').notNull().default(false),
     dailyReminderHourUtc: smallint('daily_reminder_hour_utc'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

@@ -23,6 +23,16 @@ function createStubObjectStorage(): ObjectStoragePort {
         headerBytes: new Uint8Array(),
       };
     },
+    async inspectAndHashObject() {
+      return {
+        exists: false,
+        byteLength: 0,
+        contentType: null,
+        headerBytes: new Uint8Array(),
+        contentHash: '',
+        exceededMaxBytes: false,
+      };
+    },
     async downloadObjectToTempFile() {},
     async deleteObject() {},
   };

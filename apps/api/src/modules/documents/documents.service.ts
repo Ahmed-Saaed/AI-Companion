@@ -32,11 +32,11 @@ import {
   documentDetailResponseSchema,
   documentDtoSchema,
   finalizeUploadResponseSchema,
-  getDeterministicNoteMimeType,
+  getDeterministicDocumentMimeType,
   isRetryableIngestionFailureCode,
   listDocumentChunksResponseSchema,
   listDocumentsResponseSchema,
-  normalizeNoteFilename,
+  normalizeDocumentFilename,
   retryDocumentResponseSchema,
   SYSTEM_LIMITS,
   type CreateQuickNoteRequest,
@@ -102,11 +102,16 @@ interface RawDocumentRow {
   readonly id: string;
   readonly knowledgeSpaceId: string;
   readonly originalFilename: string;
+  readonly title: string | null;
+  readonly author: string | null;
   readonly format: string;
   readonly mimeType: string;
   readonly byteSize: number;
   readonly contentHash: string;
   readonly status: string;
+  readonly pageCount: number | null;
+  readonly chapterCount: number | null;
+  readonly latestJobProgressPercent?: number | null;
   readonly language: string | null;
   readonly failureCode: string | null;
   readonly indexedAt: Date | null;
@@ -118,11 +123,15 @@ const DOCUMENT_SELECT_FIELDS = {
   id: documents.id,
   knowledgeSpaceId: documents.knowledgeSpaceId,
   originalFilename: documents.originalFilename,
+  title: documents.title,
+  author: documents.author,
   format: documents.format,
   mimeType: documents.mimeType,
   byteSize: documents.byteSize,
   contentHash: documents.contentHash,
   status: documents.status,
+  pageCount: documents.pageCount,
+  chapterCount: documents.chapterCount,
   language: documents.language,
   failureCode: documents.failureCode,
   indexedAt: documents.indexedAt,
@@ -135,17 +144,30 @@ function toDocumentDto(row: RawDocumentRow): DocumentDto {
     id: row.id,
     knowledgeSpaceId: row.knowledgeSpaceId,
     originalFilename: row.originalFilename,
+    title: row.title,
+    author: row.author,
     format: row.format,
     mimeType: row.mimeType,
     byteSize: Number(row.byteSize),
     contentHash: row.contentHash,
     status: row.status,
+    pageCount: row.pageCount === null ? null : Number(row.pageCount),
+    chapterCount: row.chapterCount === null ? null : Number(row.chapterCount),
+    latestJobProgressPercent:
+      row.latestJobProgressPercent === undefined || row.latestJobProgressPercent === null
+        ? null
+        : Number(row.latestJobProgressPercent),
     language: row.language,
     failureCode: row.failureCode,
     indexedAt: row.indexedAt ? row.indexedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   });
+}
+
+function readOptionalString(record: Record<string, unknown>, key: string): string | null {
+  const value = record[key];
+  return typeof value === 'string' && value.length > 0 ? value : null;
 }
 
 function buildObjectStorageKey(
@@ -217,8 +239,8 @@ export class DocumentsService {
   ): Promise<CreateUploadUrlResponse> {
     await this.assertOwnedSpace(userId, spaceId, { requireActive: true });
 
-    const normalizedFilename = normalizeNoteFilename(input.originalFilename, input.format);
-    const mimeType = getDeterministicNoteMimeType(input.format);
+    const normalizedFilename = normalizeDocumentFilename(input.originalFilename, input.format);
+    const mimeType = getDeterministicDocumentMimeType(input.format);
     const documentId = createEntityId();
     const objectStorageKey = buildObjectStorageKey(userId, spaceId, documentId, normalizedFilename);
 
@@ -386,19 +408,6 @@ export class DocumentsService {
       });
     }
 
-    const headerSnapshot = await this.objectStorage.inspectUploadedObjectHeader(
-      doc.objectStorageKey,
-      64,
-    );
-
-    if (!headerSnapshot.exists) {
-      throw new ConflictException({
-        code: 'UPLOAD_NOT_FOUND',
-        message:
-          'Uploaded file was not found in private storage yet. Retry upload before finalizing.',
-      });
-    }
-
     const failAndPurgeInvalidUpload = async (
       failureCode:
         'FILE_TOO_LARGE' | 'EMPTY_DOCUMENT' | 'INVALID_FILE_SIGNATURE' | 'INVALID_UTF8_ENCODING',
@@ -421,39 +430,91 @@ export class DocumentsService {
       await this.objectStorage.deleteObject(doc.objectStorageKey);
       throw new UnprocessableEntityException({
         code: 'UPLOAD_INVALID',
-        message: `Uploaded note failed validation (${failureCode})`,
+        message: `Uploaded source failed validation (${failureCode})`,
         details: { failureCode },
       });
     };
 
-    if (headerSnapshot.byteLength > SYSTEM_LIMITS.maxTextNoteBytes) {
-      return failAndPurgeInvalidUpload('FILE_TOO_LARGE');
-    }
+    let validatedByteSize: number;
+    let validatedContentHash: string;
 
-    if (headerSnapshot.byteLength === 0) {
-      return failAndPurgeInvalidUpload('EMPTY_DOCUMENT');
-    }
-
-    const tempDir = await mkdtemp(join(tmpdir(), 'ai-companion-finalize-'));
-    const tempFilePath = join(tempDir, 'payload.bin');
-    let validation;
-    try {
-      await this.objectStorage.downloadObjectToTempFile(doc.objectStorageKey, tempFilePath);
-      validation = await this.validationService.validateNoteFile(
-        tempFilePath,
-        SYSTEM_LIMITS.maxTextNoteBytes,
+    if (doc.format === 'pdf' || doc.format === 'epub') {
+      // Stream R2/MinIO in O(1) memory chunks to read leading 512 magic bytes + SHA256
+      // while aborting immediately if actual bytes exceed the 50 MB book cap.
+      const snapshot = await this.objectStorage.inspectAndHashObject(
+        doc.objectStorageKey,
+        512,
+        SYSTEM_LIMITS.maxFileBytes,
       );
-    } finally {
-      await rm(tempDir, { recursive: true, force: true });
+
+      if (!snapshot.exists) {
+        throw new ConflictException({
+          code: 'UPLOAD_NOT_FOUND',
+          message:
+            'Uploaded file was not found in private storage yet. Retry upload before finalizing.',
+        });
+      }
+
+      const headerValidation = this.validationService.validateBookHeader(
+        doc.format,
+        snapshot.byteLength,
+        snapshot.headerBytes,
+        SYSTEM_LIMITS.maxFileBytes,
+      );
+
+      if (!headerValidation.ok) {
+        return failAndPurgeInvalidUpload(headerValidation.failureCode);
+      }
+
+      validatedByteSize = snapshot.byteLength;
+      validatedContentHash = snapshot.contentHash;
+    } else {
+      const headerSnapshot = await this.objectStorage.inspectUploadedObjectHeader(
+        doc.objectStorageKey,
+        64,
+      );
+
+      if (!headerSnapshot.exists) {
+        throw new ConflictException({
+          code: 'UPLOAD_NOT_FOUND',
+          message:
+            'Uploaded file was not found in private storage yet. Retry upload before finalizing.',
+        });
+      }
+
+      if (headerSnapshot.byteLength > SYSTEM_LIMITS.maxTextNoteBytes) {
+        return failAndPurgeInvalidUpload('FILE_TOO_LARGE');
+      }
+
+      if (headerSnapshot.byteLength === 0) {
+        return failAndPurgeInvalidUpload('EMPTY_DOCUMENT');
+      }
+
+      const tempDir = await mkdtemp(join(tmpdir(), 'ai-companion-finalize-'));
+      const tempFilePath = join(tempDir, 'payload.bin');
+      let validation;
+      try {
+        await this.objectStorage.downloadObjectToTempFile(doc.objectStorageKey, tempFilePath);
+        validation = await this.validationService.validateNoteFile(
+          tempFilePath,
+          SYSTEM_LIMITS.maxTextNoteBytes,
+        );
+      } finally {
+        await rm(tempDir, { recursive: true, force: true });
+      }
+
+      if (!validation.ok) {
+        return failAndPurgeInvalidUpload(validation.failureCode);
+      }
+
+      validatedByteSize = validation.byteSize;
+      validatedContentHash = validation.contentHash;
     }
 
-    if (!validation.ok) {
-      return failAndPurgeInvalidUpload(validation.failureCode);
-    }
-
-    // If the real R2 bytes hash differently from Step 1 and match an existing active note,
-    // keep status='uploaded' and the R2 object intact so the user can confirm and retry finalize.
-    if (validation.contentHash !== doc.contentHash && !input.allowDuplicate) {
+    // Unconditionally check active duplicates on the authoritative R2 SHA256 (closing
+    // concurrent upload-url races). Keep status='uploaded' and R2 intact on 409 so the
+    // user can confirm allowDuplicate: true and retry finalize without re-uploading.
+    if (!input.allowDuplicate) {
       const [duplicate] = await db
         .select({
           id: documents.id,
@@ -466,7 +527,7 @@ export class DocumentsService {
           and(
             eq(documents.ownerUserId, userId),
             eq(documents.knowledgeSpaceId, spaceId),
-            eq(documents.contentHash, validation.contentHash),
+            eq(documents.contentHash, validatedContentHash),
             ne(documents.id, documentId),
             notInArray(documents.status, ['deleting', 'deleted']),
           ),
@@ -477,7 +538,7 @@ export class DocumentsService {
       if (duplicate) {
         throw new ConflictException({
           code: 'DUPLICATE_DOCUMENT',
-          message: 'A note with identical content already exists in this space.',
+          message: 'A source with identical content already exists in this space.',
           details: {
             existingDocument: {
               id: duplicate.id,
@@ -507,10 +568,10 @@ export class DocumentsService {
         });
       }
 
-      if (Number(quota.storageBytesUsed) + validation.byteSize > Number(quota.storageBytesLimit)) {
+      if (Number(quota.storageBytesUsed) + validatedByteSize > Number(quota.storageBytesLimit)) {
         throw new ConflictException({
           code: 'QUOTA_EXCEEDED',
-          message: 'Finalizing this note would exceed your storage quota.',
+          message: 'Finalizing this file would exceed your storage quota.',
         });
       }
 
@@ -519,8 +580,9 @@ export class DocumentsService {
         .update(documents)
         .set({
           status: 'queued',
-          byteSize: validation.byteSize,
-          contentHash: validation.contentHash,
+          byteSize: validatedByteSize,
+          contentHash: validatedContentHash,
+          storageAccounted: true,
           failureCode: null,
           updatedAt: now,
         })
@@ -568,7 +630,7 @@ export class DocumentsService {
       await tx
         .update(quotaBalances)
         .set({
-          storageBytesUsed: sql`${quotaBalances.storageBytesUsed} + ${validation.byteSize}`,
+          storageBytesUsed: sql`${quotaBalances.storageBytesUsed} + ${validatedByteSize}`,
           updatedAt: now,
         })
         .where(eq(quotaBalances.ownerUserId, userId));
@@ -581,6 +643,7 @@ export class DocumentsService {
         ownerUserId: userId,
         jobType: 'ingest',
         status: 'queued',
+        progressPercent: 0,
       });
 
       await tx.insert(outboxJobs).values({
@@ -597,7 +660,7 @@ export class DocumentsService {
         status: 'pending',
       });
 
-      return { doc: updated, shouldWake: true };
+      return { doc: { ...updated, latestJobProgressPercent: 0 }, shouldWake: true };
     });
 
     if (finalized.shouldWake) {
@@ -629,8 +692,8 @@ export class DocumentsService {
     }
 
     const originalFilename = `${input.title}.md`;
-    const normalizedFilename = normalizeNoteFilename(originalFilename, 'md');
-    const mimeType = getDeterministicNoteMimeType('md');
+    const normalizedFilename = normalizeDocumentFilename(originalFilename, 'md');
+    const mimeType = getDeterministicDocumentMimeType('md');
     const documentId = createEntityId();
     const objectStorageKey = buildObjectStorageKey(userId, spaceId, documentId, normalizedFilename);
 
@@ -739,6 +802,7 @@ export class DocumentsService {
             objectStorageKey,
             contentHash: validation.contentHash,
             status: 'queued',
+            storageAccounted: true,
             pageCount: null,
           })
           .returning(DOCUMENT_SELECT_FIELDS);
@@ -763,6 +827,7 @@ export class DocumentsService {
           ownerUserId: userId,
           jobType: 'ingest',
           status: 'queued',
+          progressPercent: 0,
         });
 
         await tx.insert(outboxJobs).values({
@@ -841,6 +906,13 @@ export class DocumentsService {
     const rows = await db
       .select({
         ...DOCUMENT_SELECT_FIELDS,
+        latestJobProgressPercent: sql<number | null>`(
+          SELECT ij.progress_percent
+          FROM ingestion_jobs ij
+          WHERE ij.document_id = ${documents.id}
+          ORDER BY ij.created_at DESC
+          LIMIT 1
+        )`,
         createdAtUs: sql<string>`to_char(${documents.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       })
       .from(documents)
@@ -907,6 +979,7 @@ export class DocumentsService {
           id: ingestionJobs.id,
           status: ingestionJobs.status,
           attempts: ingestionJobs.attempts,
+          progressPercent: ingestionJobs.progressPercent,
           lastErrorCode: ingestionJobs.lastErrorCode,
           startedAt: ingestionJobs.startedAt,
           completedAt: ingestionJobs.completedAt,
@@ -924,7 +997,10 @@ export class DocumentsService {
     ]);
 
     const latest = latestJobRows[0];
-    const baseDto = toDocumentDto(doc);
+    const baseDto = toDocumentDto({
+      ...doc,
+      latestJobProgressPercent: latest ? Number(latest.progressPercent) : null,
+    });
     const detail = documentDetailDtoSchema.parse({
       ...baseDto,
       chunkCount: Number(chunkCountRows[0]?.chunkCount ?? 0),
@@ -935,6 +1011,7 @@ export class DocumentsService {
             id: latest.id,
             status: latest.status,
             attempts: latest.attempts,
+            progressPercent: Number(latest.progressPercent),
             lastErrorCode: latest.lastErrorCode,
             startedAt: latest.startedAt ? latest.startedAt.toISOString() : null,
             completedAt: latest.completedAt ? latest.completedAt.toISOString() : null,
@@ -992,6 +1069,7 @@ export class DocumentsService {
           ordinal: documentChunks.ordinal,
           content: documentChunks.content,
           tokenCount: documentChunks.tokenCount,
+          pageNumber: documentChunks.pageNumber,
           sectionPath: documentChunks.sectionPath,
           charStart: documentChunks.charStart,
           charEnd: documentChunks.charEnd,
@@ -1019,6 +1097,10 @@ export class DocumentsService {
           ordinal: row.ordinal,
           content: row.content,
           tokenCount: row.tokenCount,
+          pageNumber: row.pageNumber === null ? null : Number(row.pageNumber),
+          pageEnd: readOptionalInt(meta, 'pageEnd'),
+          chapterIndex: readOptionalInt(meta, 'chapterIndex'),
+          chapterTitle: readOptionalString(meta, 'chapterTitle'),
           sectionPath: row.sectionPath,
           charStart: row.charStart,
           charEnd: row.charEnd,
@@ -1122,6 +1204,7 @@ export class DocumentsService {
         ownerUserId: userId,
         jobType: 'ingest',
         status: 'queued',
+        progressPercent: 0,
       });
 
       await tx.insert(outboxJobs).values({
@@ -1154,12 +1237,23 @@ export class DocumentsService {
     await this.assertOwnedSpace(userId, spaceId);
 
     await this.databaseService.withTransaction(async (tx) => {
-      const [marked] = await tx
-        .update(documents)
-        .set({
-          status: 'deleting',
-          updatedAt: new Date(),
+      // Lock quota_balances FOR UPDATE before reading and flipping storage_accounted so
+      // concurrent invalid-file worker failure and user DELETE can never double-decrement
+      // quota_balances.storage_bytes_used.
+      await tx
+        .select({ ownerUserId: quotaBalances.ownerUserId })
+        .from(quotaBalances)
+        .where(eq(quotaBalances.ownerUserId, userId))
+        .for('update');
+
+      const [existing] = await tx
+        .select({
+          id: documents.id,
+          objectStorageKey: documents.objectStorageKey,
+          byteSize: documents.byteSize,
+          storageAccounted: documents.storageAccounted,
         })
+        .from(documents)
         .where(
           and(
             eq(documents.id, documentId),
@@ -1168,31 +1262,32 @@ export class DocumentsService {
             notInArray(documents.status, ['deleting', 'deleted']),
           ),
         )
-        .returning({
-          id: documents.id,
-          objectStorageKey: documents.objectStorageKey,
-          byteSize: documents.byteSize,
-        });
+        .for('update')
+        .limit(1);
 
-      if (!marked) {
+      if (!existing) {
         throw new NotFoundException({
           code: 'DOCUMENT_NOT_FOUND',
           message: 'Document not found',
         });
       }
 
-      // Authoritative check: storage_bytes_used is only incremented in the same transaction
-      // that creates an ingestion_jobs row. Checking EXISTS(ingestion_jobs) here prevents
-      // pre-queue failed or cancelled 'uploaded' documents from ever decrementing quota.
-      const [countedRow] = await tx
-        .select({
-          storageCounted: sql<boolean>`EXISTS (
-            SELECT 1 FROM ingestion_jobs WHERE document_id = ${documentId}
-          )`,
+      await tx
+        .update(documents)
+        .set({
+          status: 'deleting',
+          storageAccounted: false,
+          updatedAt: new Date(),
         })
-        .from(sql`(SELECT 1) AS _one`);
+        .where(
+          and(
+            eq(documents.id, documentId),
+            eq(documents.ownerUserId, userId),
+            eq(documents.knowledgeSpaceId, spaceId),
+          ),
+        );
 
-      const storageCounted = Boolean(countedRow?.storageCounted);
+      const storageCounted = Boolean(existing.storageAccounted);
       const deadlineAt = new Date(Date.now() + SYSTEM_LIMITS.deletionHardPurgeSlaHours * 3_600_000);
 
       await tx
@@ -1220,8 +1315,8 @@ export class DocumentsService {
             documentId,
             spaceId,
             ownerUserId: userId,
-            objectStorageKey: marked.objectStorageKey,
-            byteSize: Number(marked.byteSize),
+            objectStorageKey: existing.objectStorageKey,
+            byteSize: Number(existing.byteSize),
             storageCounted,
           },
           status: 'pending',

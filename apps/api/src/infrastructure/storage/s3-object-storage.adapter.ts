@@ -7,6 +7,7 @@
  * 2. AWS SDK v3.729+ defaults to adding CRC32 checksum headers on PutObject requests,
  *    which breaks direct mobile PUT uploads to MinIO and R2 unless set to WHEN_REQUIRED.
  */
+import { createHash } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -22,6 +23,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type {
   CreatePresignedUploadRequest,
+  ObjectInspectAndHashSnapshot,
   ObjectMetadataSnapshot,
   ObjectStoragePort,
   PresignedUploadInstruction,
@@ -193,6 +195,125 @@ export class S3ObjectStorageAdapter implements ObjectStoragePort {
       byteLength,
       contentType,
       headerBytes,
+    };
+  }
+
+  /**
+   * WHY O(1) STREAMING inspectAndHashObject:
+   * Finalizing a 50 MB PDF or EPUB must never buffer the whole file into Node heap RAM.
+   * Streaming chunks from R2/MinIO lets us capture the leading magic bytes, compute the
+   * authoritative SHA256 digest in one pass, and destroy the stream immediately if actual
+   * bytes exceed maxBytes.
+   */
+  async inspectAndHashObject(
+    objectKey: string,
+    headerByteCount: number,
+    maxBytes: number,
+  ): Promise<ObjectInspectAndHashSnapshot> {
+    let response;
+    try {
+      response = await this.internalClient.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: objectKey,
+        }),
+      );
+    } catch (error) {
+      if (isS3NotFoundError(error)) {
+        return {
+          exists: false,
+          byteLength: 0,
+          contentType: null,
+          headerBytes: new Uint8Array(),
+          contentHash: '',
+          exceededMaxBytes: false,
+        };
+      }
+      throw error;
+    }
+
+    const contentType = response.ContentType ?? null;
+    const declaredLength =
+      typeof response.ContentLength === 'number' ? response.ContentLength : null;
+
+    if (declaredLength !== null && declaredLength > maxBytes) {
+      if (response.Body instanceof Readable) {
+        response.Body.destroy();
+      }
+      return {
+        exists: true,
+        byteLength: declaredLength,
+        contentType,
+        headerBytes: new Uint8Array(),
+        contentHash: '',
+        exceededMaxBytes: true,
+      };
+    }
+
+    if (!response.Body) {
+      return {
+        exists: true,
+        byteLength: 0,
+        contentType,
+        headerBytes: new Uint8Array(),
+        contentHash: createHash('sha256').digest('hex'),
+        exceededMaxBytes: false,
+      };
+    }
+
+    const hash = createHash('sha256');
+    const headerBuf = Buffer.alloc(Math.max(0, headerByteCount));
+    let headerFilled = 0;
+    let bytesRead = 0;
+
+    if (response.Body instanceof Readable) {
+      for await (const rawChunk of response.Body) {
+        const chunk = Buffer.isBuffer(rawChunk) ? rawChunk : Buffer.from(rawChunk as Uint8Array);
+        bytesRead += chunk.byteLength;
+        if (bytesRead > maxBytes) {
+          response.Body.destroy();
+          return {
+            exists: true,
+            byteLength: bytesRead,
+            contentType,
+            headerBytes: new Uint8Array(headerBuf.subarray(0, headerFilled)),
+            contentHash: '',
+            exceededMaxBytes: true,
+          };
+        }
+        if (headerFilled < headerBuf.byteLength) {
+          const toCopy = Math.min(chunk.byteLength, headerBuf.byteLength - headerFilled);
+          chunk.copy(headerBuf, headerFilled, 0, toCopy);
+          headerFilled += toCopy;
+        }
+        hash.update(chunk);
+      }
+    } else {
+      const bytes = await bodyToUint8Array(response.Body);
+      bytesRead = bytes.byteLength;
+      if (bytesRead > maxBytes) {
+        return {
+          exists: true,
+          byteLength: bytesRead,
+          contentType,
+          headerBytes: bytes.subarray(0, Math.max(0, headerByteCount)),
+          contentHash: '',
+          exceededMaxBytes: true,
+        };
+      }
+      const toCopy = Math.min(bytes.byteLength, headerBuf.byteLength);
+      Buffer.from(bytes.buffer, bytes.byteOffset, toCopy).copy(headerBuf, 0, 0, toCopy);
+      headerFilled = toCopy;
+      hash.update(bytes);
+    }
+
+    return {
+      exists: true,
+      byteLength: bytesRead,
+      contentType,
+      headerBytes: new Uint8Array(headerBuf.subarray(0, headerFilled)),
+      contentHash: hash.digest('hex'),
+      exceededMaxBytes: false,
     };
   }
 

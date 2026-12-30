@@ -132,7 +132,9 @@ export class OutboxRelayService implements OnModuleInit, OnApplicationShutdown {
           removeOnFail: 5000,
           ...(row.topic === 'document.ingest'
             ? { attempts: 4, backoff: { type: 'custom' } }
-            : { attempts: 5, backoff: { type: 'exponential', delay: 10_000 } }),
+            : row.topic === 'notification.push'
+              ? { attempts: 3, backoff: { type: 'custom' } }
+              : { attempts: 5, backoff: { type: 'exponential', delay: 10_000 } }),
         });
         await db
           .update(outboxJobs)
@@ -170,6 +172,8 @@ export class OutboxRelayService implements OnModuleInit, OnApplicationShutdown {
         return this.queues.ingestQueue();
       case 'resource.hard-purge':
         return this.queues.purgeQueue();
+      case 'notification.push':
+        return this.queues.notificationQueue();
       default:
         return null;
     }

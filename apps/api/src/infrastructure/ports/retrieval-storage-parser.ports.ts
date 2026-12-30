@@ -38,6 +38,7 @@ export interface RetrievedChunkMatch {
   readonly ordinal: number;
   readonly content: string;
   readonly pageNumber: number | null;
+  readonly pageEnd: number | null;
   readonly sectionPath: string | null;
   readonly fusedRrfScore: number;
   readonly semanticDistance: number | null;
@@ -75,6 +76,11 @@ export interface PutObjectBufferRequest {
   readonly body: Buffer | Uint8Array;
 }
 
+export interface ObjectInspectAndHashSnapshot extends ObjectMetadataSnapshot {
+  readonly contentHash: string;
+  readonly exceededMaxBytes?: boolean;
+}
+
 export interface ObjectStoragePort {
   createPresignedUpload(request: CreatePresignedUploadRequest): Promise<PresignedUploadInstruction>;
   putObjectBuffer(request: PutObjectBufferRequest): Promise<void>;
@@ -82,6 +88,11 @@ export interface ObjectStoragePort {
     objectKey: string,
     headerByteCount: number,
   ): Promise<ObjectMetadataSnapshot>;
+  inspectAndHashObject(
+    objectKey: string,
+    headerByteCount: number,
+    maxBytes: number,
+  ): Promise<ObjectInspectAndHashSnapshot>;
   downloadObjectToTempFile(objectKey: string, destinationFilePath: string): Promise<void>;
   deleteObject(objectKey: string): Promise<void>;
 }
@@ -90,6 +101,7 @@ export interface ParseDocumentFileRequest {
   readonly tempFilePath: string;
   readonly format: SupportedSourceFormat;
   readonly maxPages: number;
+  readonly maxExtractedChars: number;
   readonly timeoutMs: number;
 }
 
@@ -97,6 +109,9 @@ export interface ExtractedDocumentSegment {
   readonly ordinal: number;
   readonly text: string;
   readonly pageNumber: number | null;
+  readonly chapterIndex: number | null;
+  readonly chapterTitle: string | null;
+  readonly spineHref: string | null;
   readonly sectionPath: string | null;
   readonly charStart: number;
   readonly charEnd: number;
@@ -105,7 +120,10 @@ export interface ExtractedDocumentSegment {
 export type DocumentParseOutcome =
   | {
       readonly status: 'ok';
+      readonly title: string | null;
+      readonly author: string | null;
       readonly totalPages: number | null;
+      readonly chapterCount: number | null;
       readonly detectedLanguage: 'en' | 'ar' | 'mixed';
       readonly segments: readonly ExtractedDocumentSegment[];
     }
@@ -114,8 +132,12 @@ export type DocumentParseOutcome =
       readonly failureCode:
         | 'SCANNED_IMAGE_PDF_UNSUPPORTED'
         | 'PAGE_LIMIT_EXCEEDED'
+        | 'EXTRACTED_TEXT_LIMIT_EXCEEDED'
+        | 'PASSWORD_PROTECTED_DOCUMENT'
+        | 'DRM_PROTECTED_EPUB'
         | 'ARCHIVE_BOMB_DETECTED'
         | 'MALFORMED_DOCUMENT'
+        | 'EMPTY_DOCUMENT'
         | 'PARSER_TIMEOUT';
       readonly safeDiagnosticMessage: string;
     };

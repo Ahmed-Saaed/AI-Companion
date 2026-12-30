@@ -2,10 +2,12 @@ import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { ApiEnv } from '../../config/env.schema.js';
 import { RoutingEmbeddingAdapter } from './embedding.adapters.js';
+import { RoutingLlmAdapter } from './llm.adapters.js';
 import { AesGcmEnvelopeKeyring } from '../ports/platform.ports.js';
 import {
   CREDENTIAL_VAULT_PORT,
   EMBEDDING_PROVIDER_PORT,
+  LLM_PROVIDER_PORT,
   type CredentialVaultPort,
 } from '../ports/index.js';
 
@@ -43,8 +45,14 @@ function createVault(config: ConfigService<ApiEnv, true>): CredentialVaultPort {
       useFactory: (config: ConfigService<ApiEnv, true>) =>
         new RoutingEmbeddingAdapter(config.get('AI_PROVIDER_MODE', { infer: true })),
     },
+    {
+      provide: LLM_PROVIDER_PORT,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<ApiEnv, true>) =>
+        new RoutingLlmAdapter(config.get('AI_PROVIDER_MODE', { infer: true })),
+    },
     { provide: CREDENTIAL_VAULT_PORT, inject: [ConfigService], useFactory: createVault },
   ],
-  exports: [EMBEDDING_PROVIDER_PORT, CREDENTIAL_VAULT_PORT],
+  exports: [EMBEDDING_PROVIDER_PORT, LLM_PROVIDER_PORT, CREDENTIAL_VAULT_PORT],
 })
 export class AiProvidersModule {}

@@ -23,11 +23,21 @@ export const REDIS_CLIENT = Symbol.for('ai-companion.infrastructure.redis-client
         const adapterMode = config.get('ADAPTER_MODE', { infer: true });
         const nodeEnv = config.get('NODE_ENV', { infer: true });
 
-        if (adapterMode === 'stub' || nodeEnv === 'test') {
+        if (adapterMode === 'stub') {
           return null;
         }
 
-        const redisUrl = config.get('REDIS_URL', { infer: true });
+        // Honor explicit TEST_REDIS_URL in live test env so Redis Stream integration tests run
+        // against real Redis, while keeping unit & Postgres-only tests Redis-free when unset.
+        const explicitTestRedisUrl = process.env['TEST_REDIS_URL']?.trim();
+        if (nodeEnv === 'test' && !explicitTestRedisUrl) {
+          return null;
+        }
+
+        const redisUrl =
+          nodeEnv === 'test' && explicitTestRedisUrl
+            ? explicitTestRedisUrl
+            : config.get('REDIS_URL', { infer: true });
         return new Redis(redisUrl, {
           maxRetriesPerRequest: 3,
           enableReadyCheck: true,

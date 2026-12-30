@@ -9,6 +9,7 @@
 import { desc, sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   customType,
   foreignKey,
@@ -38,6 +39,8 @@ export const documents = pgTable(
     ownerUserId: text('owner_user_id').notNull(),
     originalFilename: text('original_filename').notNull(),
     normalizedFilename: text('normalized_filename').notNull(),
+    title: text('title'),
+    author: text('author'),
     format: text('format').notNull(),
     mimeType: text('mime_type').notNull(),
     byteSize: bigint('byte_size', { mode: 'number' }).notNull(),
@@ -45,6 +48,13 @@ export const documents = pgTable(
     contentHash: text('content_hash').notNull(),
     status: text('status').notNull().default('uploaded'),
     pageCount: integer('page_count'),
+    chapterCount: integer('chapter_count'),
+    // WHY storage_accounted BOOLEAN:
+    // Authoritative flag tracking whether quota_balances.storage_bytes_used currently
+    // includes this document's byte_size. Invalid-file worker rejections flip it to false
+    // and decrement quota immediately while DELETE checks RETURNING storage_accounted so
+    // a subsequent user delete never double-decrements storage.
+    storageAccounted: boolean('storage_accounted').notNull().default(false),
     language: text('language'),
     failureCode: text('failure_code'),
     indexedAt: timestamp('indexed_at', { withTimezone: true }),
@@ -66,6 +76,10 @@ export const documents = pgTable(
     check(
       'documents_page_count_chk',
       sql`${table.pageCount} IS NULL OR (${table.pageCount} BETWEEN 1 AND 800)`,
+    ),
+    check(
+      'documents_chapter_count_chk',
+      sql`${table.chapterCount} IS NULL OR ${table.chapterCount} >= 1`,
     ),
     check(
       'documents_language_chk',

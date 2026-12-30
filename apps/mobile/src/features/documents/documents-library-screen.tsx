@@ -8,9 +8,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { FileText, Plus } from 'lucide-react-native';
+import { BookOpen, FileText, Plus } from 'lucide-react-native';
 import type { DocumentDto } from '@ai-companion/shared';
-import { isolateBidi } from '@/core/i18n';
+import { formatNumber, isolateBidi } from '@/core/i18n';
 import { useAppSelector } from '@/core/store/hooks';
 import { useTheme } from '@/core/theme';
 import { useGetMeQuery } from '@/features/account/account.api';
@@ -36,8 +36,9 @@ import {
 
 export function DocumentsLibraryScreen() {
   const { t } = useTranslation('documents');
+  const { t: tChat } = useTranslation('chat');
   const router = useRouter();
-  const { spacing } = useTheme();
+  const { colors, radius, spacing } = useTheme();
   const { spaceId } = useLocalSearchParams<{ spaceId: string }>();
   const language = useAppSelector((state) => state.uiPreferences.language);
   const isOffline = useAppSelector((state) => state.auth.isOffline);
@@ -105,6 +106,59 @@ export function DocumentsLibraryScreen() {
       }
     >
       <View style={{ gap: spacing.md, paddingBottom: spacing.xl }}>
+        {/* Space-level Notes | Chat switcher */}
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: colors.bgSurface,
+            borderColor: colors.borderHairline,
+            borderWidth: StyleSheet.hairlineWidth,
+            borderRadius: radius.md,
+            padding: spacing.xxs,
+            gap: spacing.xs,
+          }}
+        >
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: true }}
+            style={{
+              flex: 1,
+              minHeight: 40,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: colors.accentPrimary,
+              borderRadius: radius.sm,
+            }}
+            testID="space-tab-notes"
+          >
+            <AppText variant="label" color="accentOnPrimary">
+              {tChat('tabs.notes')}
+            </AppText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: false }}
+            onPress={() =>
+              router.replace({
+                pathname: '/(app)/spaces/[spaceId]/chat',
+                params: { spaceId },
+              })
+            }
+            style={{
+              flex: 1,
+              minHeight: 40,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: radius.sm,
+            }}
+            testID="space-tab-chat"
+          >
+            <AppText variant="label" color="inkSecondary">
+              {tChat('tabs.chat')}
+            </AppText>
+          </Pressable>
+        </View>
+
         {isArchived ? (
           <AppText variant="subhead" color="statusWarning" testID="archived-notice">
             {t('library.archivedNotice')}
@@ -131,35 +185,109 @@ export function DocumentsLibraryScreen() {
           />
         ) : (
           <View style={{ gap: spacing.ms }}>
-            {items.map((doc) => (
-              <Pressable
-                key={doc.id}
-                accessibilityRole="button"
-                accessibilityLabel={t('library.openNoteA11y', { name: doc.originalFilename })}
-                onPress={() =>
-                  router.push({
-                    pathname: '/(app)/spaces/[spaceId]/documents/[documentId]',
-                    params: { spaceId, documentId: doc.id },
-                  })
-                }
-                testID={`document-row-${doc.id}`}
-              >
-                <Surface variant="card" padding="md" radiusToken="lg">
-                  <View style={[styles.row, { gap: spacing.sm }]}>
-                    <Icon icon={FileText} size="md" color="inkSecondary" decorative />
-                    <View style={[styles.rowBody, { gap: spacing.xs }]}>
-                      <AppText variant="sectionTitle" numberOfLines={2}>
-                        {isolateBidi(doc.originalFilename)}
-                      </AppText>
-                      <AppText variant="caption" color="inkSecondary">
-                        {`${formatBytes(doc.byteSize)} · ${formatDateTime(doc.createdAt, language)}`}
-                      </AppText>
-                      <StatusBadge state={doc.status} testID={`document-status-${doc.id}`} />
+            {items.map((doc) => {
+              const isBook = doc.format === 'pdf' || doc.format === 'epub';
+              const displayTitle = doc.title ?? doc.originalFilename;
+              const isProcessing =
+                doc.status === 'queued' ||
+                doc.status === 'extracting' ||
+                doc.status === 'chunking' ||
+                doc.status === 'embedding';
+              const progressPercent = doc.latestJobProgressPercent ?? 0;
+              const metaParts = [
+                formatBytes(doc.byteSize),
+                doc.pageCount
+                  ? t('library.pagesCount', { count: formatNumber(doc.pageCount) })
+                  : null,
+                doc.chapterCount
+                  ? t('library.chaptersCount', { count: formatNumber(doc.chapterCount) })
+                  : null,
+                formatDateTime(doc.createdAt, language),
+              ].filter(Boolean);
+
+              return (
+                <Pressable
+                  key={doc.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('library.openNoteA11y', { name: displayTitle })}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/(app)/spaces/[spaceId]/documents/[documentId]',
+                      params: { spaceId, documentId: doc.id },
+                    })
+                  }
+                  testID={`document-row-${doc.id}`}
+                >
+                  <Surface variant="card" padding="md" radiusToken="lg">
+                    <View style={[styles.row, { gap: spacing.sm }]}>
+                      <Icon
+                        icon={isBook ? BookOpen : FileText}
+                        size="md"
+                        color={isBook ? 'accentPrimary' : 'inkSecondary'}
+                        decorative
+                      />
+                      <View style={[styles.rowBody, { gap: spacing.xs }]}>
+                        <View style={[styles.titleRow, { gap: spacing.xs }]}>
+                          <AppText variant="sectionTitle" numberOfLines={2} style={styles.rowBody}>
+                            {isolateBidi(displayTitle)}
+                          </AppText>
+                          <View
+                            style={[
+                              styles.formatBadge,
+                              {
+                                backgroundColor: isBook ? colors.accentSoft : colors.bgSubtle,
+                                borderRadius: radius.sm,
+                                paddingHorizontal: spacing.xs,
+                                paddingVertical: 2,
+                              },
+                            ]}
+                            testID={`document-format-${doc.id}`}
+                          >
+                            <AppText
+                              variant="caption"
+                              color={isBook ? 'accentPrimary' : 'inkSecondary'}
+                            >
+                              {doc.format.toUpperCase()}
+                            </AppText>
+                          </View>
+                        </View>
+                        {doc.author ? (
+                          <AppText variant="subhead" color="inkSecondary" numberOfLines={1}>
+                            {isolateBidi(doc.author)}
+                          </AppText>
+                        ) : null}
+                        <AppText variant="caption" color="inkSecondary">
+                          {metaParts.join(' · ')}
+                        </AppText>
+                        <StatusBadge state={doc.status} testID={`document-status-${doc.id}`} />
+                        {isProcessing ? (
+                          <View
+                            accessibilityRole="progressbar"
+                            accessibilityValue={{ min: 0, max: 100, now: progressPercent }}
+                            style={[
+                              styles.progressTrack,
+                              { backgroundColor: colors.bgSubtle, borderRadius: radius.full },
+                            ]}
+                            testID={`document-progress-${doc.id}`}
+                          >
+                            <View
+                              style={[
+                                styles.progressFill,
+                                {
+                                  width: `${Math.max(4, progressPercent)}%`,
+                                  backgroundColor: colors.accentPrimary,
+                                  borderRadius: radius.full,
+                                },
+                              ]}
+                            />
+                          </View>
+                        ) : null}
+                      </View>
                     </View>
-                  </View>
-                </Surface>
-              </Pressable>
-            ))}
+                  </Surface>
+                </Pressable>
+              );
+            })}
             {nextCursor ? (
               <Button
                 variant="secondary"
@@ -189,4 +317,8 @@ export function DocumentsLibraryScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start' },
   rowBody: { flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+  formatBadge: { alignSelf: 'flex-start' },
+  progressTrack: { height: 6, width: '100%', overflow: 'hidden', marginTop: 2 },
+  progressFill: { height: 6 },
 });

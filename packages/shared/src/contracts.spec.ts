@@ -12,14 +12,18 @@ import {
   createSpaceRequestSchema,
   createUploadUrlRequestSchema,
   detectDocumentLanguage,
+  documentChunkPreviewDtoSchema,
   documentDetailDtoSchema,
   documentDtoSchema,
   documentStatusBadgeSchema,
   duplicateDocumentDetailsSchema,
   generationEventsQuerySchema,
   generationStreamEventSchema,
+  getDeterministicDocumentMimeType,
   getDeterministicNoteMimeType,
   GROUNDING_STATUSES,
+  INVALID_FILE_TERMINAL_INGESTION_FAILURE_CODES,
+  isInvalidFileTerminalIngestionFailureCode,
   isRetryableChatFailureCode,
   isRetryableIngestionFailureCode,
   isValidEmbeddingModelPair,
@@ -29,10 +33,14 @@ import {
   meResponseSchema,
   messageCitationDtoSchema,
   messageListResponseSchema,
+  NON_FILE_TERMINAL_INGESTION_FAILURE_CODES,
   normalizeArabicSearchText,
+  normalizeDocumentFilename,
   normalizeNoteFilename,
   RAG_CONFIG,
   readinessResponseSchema,
+  registerPushTokenRequestSchema,
+  registerPushTokenResponseSchema,
   RETRYABLE_CHAT_FAILURE_CODES,
   RETRYABLE_INGESTION_FAILURE_CODES,
   spaceDtoSchema,
@@ -42,6 +50,9 @@ import {
   SYSTEM_LIMITS,
   TERMINAL_CHAT_FAILURE_CODES,
   TERMINAL_INGESTION_FAILURE_CODES,
+  trimToCodePoints,
+  unregisterPushTokenRequestSchema,
+  unregisterPushTokenResponseSchema,
   updateMeRequestSchema,
   updateSpaceRequestSchema,
   uploadInvalidDetailsSchema,
@@ -85,6 +96,7 @@ describe('@ai-companion/shared Zod 4 API and SSE contracts', () => {
           chunkId: 'chk_9',
           documentTitle: 'مقدمة ابن خلدون',
           pageNumber: 14,
+          pageEnd: 15,
           sectionPath: 'الفصل الأول',
           excerpt: 'العمران البشري لا بد له من سياسة ينتظم بها أمره.',
           relevanceScore: 0.032,
@@ -287,6 +299,7 @@ describe('@ai-companion/shared Zod 4 API and SSE contracts', () => {
         storageBytesLimit: SYSTEM_LIMITS.freeByokStorageCapBytes,
         managedMicroUsdRemaining: 0,
       },
+      bookNotificationsEnabled: true,
     });
     expect(me.profile.preferredLanguage).toBe('ar');
 
@@ -430,11 +443,16 @@ describe('@ai-companion/shared Zod 4 API and SSE contracts', () => {
       id: createEntityId(),
       knowledgeSpaceId: createEntityId(),
       originalFilename: 'note.md',
+      title: null,
+      author: null,
       format: 'md',
       mimeType: getDeterministicNoteMimeType('md'),
       byteSize: 42,
       contentHash: sha256,
       status: 'indexed',
+      pageCount: null,
+      chapterCount: null,
+      latestJobProgressPercent: 100,
       language: 'ar',
       failureCode: null,
       indexedAt: '2026-12-30T00:00:00.000Z',
@@ -578,6 +596,7 @@ describe('@ai-companion/shared Zod 4 API and SSE contracts', () => {
       chunkId: createEntityId(),
       documentTitle: 'muqaddimah.md',
       pageNumber: null,
+      pageEnd: null,
       sectionPath: 'Chapter 1',
       excerpt: 'Asabiyyah binds groups together.',
       relevanceScore: 0.0327,
@@ -606,5 +625,93 @@ describe('@ai-companion/shared Zod 4 API and SSE contracts', () => {
         status: 'cancelling',
       }).status,
     ).toBe('cancelling');
+  });
+
+  it('validates Feature 8 book upload, parser failure codes, provenance DTOs, and push token contracts (Spec 0007 AC-1)', () => {
+    // covers: Spec 0007 AC-1
+    const sha256 = 'b'.repeat(64);
+    expect(
+      createUploadUrlRequestSchema.parse({
+        originalFilename: 'مقدمة ابن خلدون.pdf',
+        format: 'pdf',
+        byteSize: SYSTEM_LIMITS.maxFileBytes,
+        contentHash: sha256,
+      }).format,
+    ).toBe('pdf');
+
+    expect(
+      createUploadUrlRequestSchema.parse({
+        originalFilename: 'Deep Work.EPUB',
+        format: 'epub',
+        byteSize: 12_000_000,
+        contentHash: sha256,
+      }).format,
+    ).toBe('epub');
+
+    expect(() =>
+      createUploadUrlRequestSchema.parse({
+        originalFilename: 'too-big.pdf',
+        format: 'pdf',
+        byteSize: SYSTEM_LIMITS.maxFileBytes + 1,
+        contentHash: sha256,
+      }),
+    ).toThrow();
+
+    expect(getDeterministicDocumentMimeType('pdf')).toBe('application/pdf');
+    expect(getDeterministicDocumentMimeType('epub')).toBe('application/epub+zip');
+    expect(normalizeDocumentFilename('مقدمة ابن خلدون.pdf', 'pdf')).toBe('book.pdf');
+    expect(normalizeDocumentFilename('كتاب.epub', 'epub')).toBe('book.epub');
+    expect(trimToCodePoints('📚 Book Title', 4)).toBe('📚 Bo');
+
+    expect(isRetryableIngestionFailureCode('PARSER_TIMEOUT')).toBe(true);
+    for (const code of INVALID_FILE_TERMINAL_INGESTION_FAILURE_CODES) {
+      expect(isInvalidFileTerminalIngestionFailureCode(code)).toBe(true);
+      expect(isRetryableIngestionFailureCode(code)).toBe(false);
+    }
+    for (const code of NON_FILE_TERMINAL_INGESTION_FAILURE_CODES) {
+      expect(isInvalidFileTerminalIngestionFailureCode(code)).toBe(false);
+    }
+
+    const chunk = documentChunkPreviewDtoSchema.parse({
+      id: createEntityId(),
+      ordinal: 0,
+      content: 'Chapter 1 excerpt',
+      tokenCount: 120,
+      pageNumber: 42,
+      pageEnd: 43,
+      chapterIndex: 1,
+      chapterTitle: 'Chapter 1',
+      sectionPath: 'Chapter 1 > Intro',
+      charStart: 0,
+      charEnd: 17,
+      lineStart: null,
+      lineEnd: null,
+      headingLevel: null,
+    });
+    expect(chunk.pageEnd).toBe(43);
+
+    const reg = registerPushTokenRequestSchema.parse({
+      expoPushToken: 'ExponentPushToken[abc123_XYZ-987654]',
+      platform: 'android',
+      bookNotificationsEnabled: true,
+    });
+    expect(reg.platform).toBe('android');
+    expect(
+      registerPushTokenResponseSchema.parse({ registered: true, bookNotificationsEnabled: true })
+        .registered,
+    ).toBe(true);
+    expect(
+      unregisterPushTokenRequestSchema.parse({
+        expoPushToken: 'ExpoPushToken[abc123_XYZ-987654]',
+      }).expoPushToken,
+    ).toContain('ExpoPushToken[');
+    expect(unregisterPushTokenResponseSchema.parse({ unregistered: true }).unregistered).toBe(true);
+
+    expect(() =>
+      registerPushTokenRequestSchema.parse({
+        expoPushToken: 'invalid-token',
+        platform: 'android',
+      }),
+    ).toThrow();
   });
 });

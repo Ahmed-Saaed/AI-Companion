@@ -1,0 +1,6 @@
+import React from 'react';
+import { ChatScreen } from '@/features/chat/chat-screen';
+
+export default function SpaceChatRoute() {
+  return <ChatScreen />;
+}

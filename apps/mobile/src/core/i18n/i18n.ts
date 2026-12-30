@@ -24,6 +24,7 @@ import enShowcase from './locales/en/showcase.json';
 import enAuth from './locales/en/auth.json';
 import enSpaces from './locales/en/spaces.json';
 import enDocuments from './locales/en/documents.json';
+import enChat from './locales/en/chat.json';
 
 import arCommon from './locales/ar/common.json';
 import arNavigation from './locales/ar/navigation.json';
@@ -32,6 +33,7 @@ import arShowcase from './locales/ar/showcase.json';
 import arAuth from './locales/ar/auth.json';
 import arSpaces from './locales/ar/spaces.json';
 import arDocuments from './locales/ar/documents.json';
+import arChat from './locales/ar/chat.json';
 
 export const I18N_NAMESPACES = [
   'common',
@@ -41,6 +43,7 @@ export const I18N_NAMESPACES = [
   'auth',
   'spaces',
   'documents',
+  'chat',
 ] as const;
 
 export const i18nResources = {
@@ -52,6 +55,7 @@ export const i18nResources = {
     auth: enAuth,
     spaces: enSpaces,
     documents: enDocuments,
+    chat: enChat,
   },
   ar: {
     common: arCommon,
@@ -61,6 +65,7 @@ export const i18nResources = {
     auth: arAuth,
     spaces: arSpaces,
     documents: arDocuments,
+    chat: arChat,
   },
 } as const;
 

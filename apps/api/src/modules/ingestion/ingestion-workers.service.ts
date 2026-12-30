@@ -12,7 +12,16 @@ import {
   TerminalIngestionError,
   type IngestJobPayload,
 } from './document-ingestion.service.js';
-import { QueueRegistry, INGEST_QUEUE_NAME, PURGE_QUEUE_NAME } from './queue.registry.js';
+import {
+  PushNotificationProcessor,
+  type BookNotificationJobPayload,
+} from './push-notification.processor.js';
+import {
+  QueueRegistry,
+  INGEST_QUEUE_NAME,
+  NOTIFICATION_QUEUE_NAME,
+  PURGE_QUEUE_NAME,
+} from './queue.registry.js';
 import { ResourcePurgeService, type PurgeJobPayload } from './resource-purge.service.js';
 
 const SWEEP_INTERVAL_MS = 15 * 60 * 1000;
@@ -27,6 +36,7 @@ export class IngestionWorkersService implements OnModuleInit, OnApplicationShutd
     private readonly queues: QueueRegistry,
     private readonly ingestion: DocumentIngestionService,
     private readonly purge: ResourcePurgeService,
+    private readonly pushNotifications: PushNotificationProcessor,
   ) {}
 
   onModuleInit(): void {
@@ -63,6 +73,18 @@ export class IngestionWorkersService implements OnModuleInit, OnApplicationShutd
         PURGE_QUEUE_NAME,
         async (job: Job<PurgeJobPayload>) => this.purge.purge(job.data),
         { connection: this.queues.createBullConnection(), concurrency: 2 },
+      ),
+      new Worker<BookNotificationJobPayload>(
+        NOTIFICATION_QUEUE_NAME,
+        async (job: Job<BookNotificationJobPayload>) => this.pushNotifications.process(job.data),
+        {
+          connection: this.queues.createBullConnection(),
+          concurrency: 4,
+          settings: {
+            // 5s, 25s, 125s backoff for transient Expo Push outages.
+            backoffStrategy: (attemptsMade: number) => 5_000 * 5 ** Math.max(attemptsMade - 1, 0),
+          },
+        },
       ),
     );
 

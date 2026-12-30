@@ -91,6 +91,37 @@ describe.skipIf(!testDatabaseUrl)(
             headerBytes: body?.slice(0, 64) ?? new Uint8Array(),
           };
         },
+        async inspectAndHashObject(key: string, headerByteCount: number, maxBytes: number) {
+          const body = objects.get(key);
+          if (!body) {
+            return {
+              exists: false,
+              byteLength: 0,
+              contentType: null,
+              headerBytes: new Uint8Array(),
+              contentHash: '',
+              exceededMaxBytes: false,
+            };
+          }
+          if (body.byteLength > maxBytes) {
+            return {
+              exists: true,
+              byteLength: body.byteLength,
+              contentType: null,
+              headerBytes: body.slice(0, headerByteCount),
+              contentHash: '',
+              exceededMaxBytes: true,
+            };
+          }
+          return {
+            exists: true,
+            byteLength: body.byteLength,
+            contentType: null,
+            headerBytes: body.slice(0, headerByteCount),
+            contentHash: createHash('sha256').update(body).digest('hex'),
+            exceededMaxBytes: false,
+          };
+        },
         async downloadObjectToTempFile(key: string, dest: string) {
           const { writeFile } = await import('node:fs/promises');
           await writeFile(dest, objects.get(key) ?? new Uint8Array());
@@ -111,6 +142,19 @@ describe.skipIf(!testDatabaseUrl)(
         validation,
         new MarkdownChunkerService(),
         storage,
+        {
+          async parseFromTempFile() {
+            return {
+              status: 'ok',
+              title: null,
+              author: null,
+              totalPages: 1,
+              chapterCount: null,
+              detectedLanguage: 'en',
+              segments: [],
+            };
+          },
+        },
         new RoutingEmbeddingAdapter('stub'),
         {
           async encryptByokSecret() {
@@ -122,6 +166,12 @@ describe.skipIf(!testDatabaseUrl)(
           async resolveCredentialForExecution() {
             throw new Error('unused');
           },
+        },
+        {
+          async stageInOutbox() {
+            return { outboxId: 'stub' };
+          },
+          async triggerImmediateRelaySweep() {},
         },
       );
       purge = new ResourcePurgeService(dbService, storage);

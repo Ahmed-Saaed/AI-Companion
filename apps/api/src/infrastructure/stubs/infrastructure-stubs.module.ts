@@ -8,10 +8,12 @@
  */
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { EMBEDDING_VECTOR_DIMENSIONS, type GenerationStreamEvent } from '@ai-companion/shared';
 import type { ApiEnv } from '../../config/env.schema.js';
+import { StubEmbeddingAdapter } from '../ai/embedding.adapters.js';
+import { StubLlmAdapter } from '../ai/llm.adapters.js';
 import { OutboxModule } from '../outbox/outbox.module.js';
 import { StorageModule } from '../storage/storage.module.js';
+import { InMemoryStreamBufferAdapter } from '../streaming/redis-stream-buffer.adapter.js';
 import {
   AesGcmEnvelopeKeyring,
   CREDENTIAL_VAULT_PORT,
@@ -22,7 +24,6 @@ import {
   STORE_BILLING_PORT,
   STREAM_BUFFER_PORT,
   VECTOR_RETRIEVAL_PORT,
-  normalizeAndValidateL2Vector1536,
   type CredentialVaultPort,
   type DocumentParserPort,
   type EmbeddingProviderPort,
@@ -33,35 +34,9 @@ import {
   type VectorRetrievalPort,
 } from '../ports/index.js';
 
-const stubLlmAdapter: LlmProviderPort = {
-  async *streamGroundedChat(request) {
-    if (request.signal.aborted) {
-      yield { type: 'finished', inputTokens: 0, outputTokens: 0, finishReason: 'cancelled' };
-      return;
-    }
-    yield { type: 'token', delta: '[stub] Grounded response ready.' };
-    yield { type: 'finished', inputTokens: 16, outputTokens: 5, finishReason: 'stop' };
-  },
-  async generateStructured(request) {
-    const parsed = request.outputSchema.parse({});
-    return { output: parsed, inputTokens: 10, outputTokens: 10 };
-  },
-};
+const stubLlmAdapter: LlmProviderPort = new StubLlmAdapter();
 
-const stubEmbeddingAdapter: EmbeddingProviderPort = {
-  async embedBatch(request) {
-    const basis = new Array<number>(EMBEDDING_VECTOR_DIMENSIONS).fill(0);
-    basis[0] = 1;
-    const unitVector = normalizeAndValidateL2Vector1536(basis);
-    return {
-      provider: request.credential.provider,
-      model: request.model,
-      dimensions: EMBEDDING_VECTOR_DIMENSIONS,
-      vectors: request.texts.map(() => unitVector),
-      inputTokens: request.texts.length * 8,
-    };
-  },
-};
+const stubEmbeddingAdapter: EmbeddingProviderPort = new StubEmbeddingAdapter();
 
 const stubVectorRetrievalAdapter: VectorRetrievalPort = {
   async searchHybrid() {
@@ -73,7 +48,10 @@ const stubDocumentParserAdapter: DocumentParserPort = {
   async parseFromTempFile() {
     return {
       status: 'ok',
+      title: null,
+      author: null,
       totalPages: 1,
+      chapterCount: null,
       detectedLanguage: 'en',
       segments: [],
     };
@@ -104,24 +82,13 @@ function createStubCredentialVault(config: ConfigService<ApiEnv, true>): Credent
 }
 
 function createInMemoryStreamBuffer(): StreamBufferPort {
-  const eventsByGeneration = new Map<string, GenerationStreamEvent[]>();
-  return {
-    async appendEvent(event) {
-      const existing = eventsByGeneration.get(event.generationId) ?? [];
-      existing.push(event);
-      eventsByGeneration.set(event.generationId, existing);
-    },
-    async readEventsAfterSequence(generationId, afterSequence) {
-      const existing = eventsByGeneration.get(generationId) ?? [];
-      return existing.filter((evt) => evt.sequence > afterSequence);
-    },
-    async publishStreamAbort() {},
-  };
+  return new InMemoryStreamBufferAdapter();
 }
 
 const stubNotificationAdapter: NotificationPort = {
-  async registerPushToken() {},
-  async sendPushNotification() {},
+  async sendPushNotifications() {
+    return { invalidTokens: [] };
+  },
 };
 
 const stubStoreBillingAdapter: StoreBillingPort = {

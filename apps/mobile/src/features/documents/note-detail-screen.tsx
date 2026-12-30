@@ -11,7 +11,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { RotateCcw, Trash2 } from 'lucide-react-native';
 import type { DocumentChunkPreviewDto, DocumentDetailDto } from '@ai-companion/shared';
-import { isolateBidi } from '@/core/i18n';
+import { formatNumber, isolateBidi } from '@/core/i18n';
+import { setActiveBookRoute } from '@/core/notifications/book-notifications';
 import { useAppDispatch, useAppSelector } from '@/core/store/hooks';
 import { useTheme } from '@/core/theme';
 import { useGetSpaceQuery } from '@/features/spaces/spaces.api';
@@ -101,8 +102,19 @@ export function NoteDetailScreen() {
   const { t } = useTranslation('documents');
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { spacing } = useTheme();
+  const { spacing, colors, radius } = useTheme();
   const { spaceId, documentId } = useLocalSearchParams<{ spaceId: string; documentId: string }>();
+
+  // Suppress duplicate foreground push notifications while the user is already viewing this book.
+  useEffect(() => {
+    if (!spaceId || !documentId) {
+      return;
+    }
+    setActiveBookRoute({ spaceId, documentId });
+    return () => {
+      setActiveBookRoute(null);
+    };
+  }, [spaceId, documentId]);
   const language = useAppSelector((state) => state.uiPreferences.language);
   const isOffline = useAppSelector((state) => state.auth.isOffline);
   const foreground = useIsAppForeground();
@@ -200,7 +212,8 @@ export function NoteDetailScreen() {
       testID="note-detail-screen"
       header={
         <AppHeader
-          title={doc ? isolateBidi(doc.originalFilename) : ''}
+          title={doc ? isolateBidi(doc.title ?? doc.originalFilename) : ''}
+          subtitle={doc?.author ? isolateBidi(doc.author) : undefined}
           onBack={() => router.back()}
           backLabel={t('detail.backA11y')}
         />
@@ -222,6 +235,41 @@ export function NoteDetailScreen() {
           <>
             <StatusBadge state={doc.status} testID="note-detail-status" />
 
+            {isActive ? (
+              <View style={{ gap: spacing.xs }} testID="note-detail-progress">
+                <AppText variant="caption" color="inkSecondary">
+                  {t('detail.progressPercent', {
+                    percent: formatNumber(
+                      doc.latestJob?.progressPercent ?? doc.latestJobProgressPercent ?? 0,
+                    ),
+                  })}
+                </AppText>
+                <View
+                  accessibilityRole="progressbar"
+                  accessibilityValue={{
+                    min: 0,
+                    max: 100,
+                    now: doc.latestJob?.progressPercent ?? doc.latestJobProgressPercent ?? 0,
+                  }}
+                  style={[
+                    styles.progressTrack,
+                    { backgroundColor: colors.bgSubtle, borderRadius: radius.full },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${Math.max(4, doc.latestJob?.progressPercent ?? doc.latestJobProgressPercent ?? 0)}%`,
+                        backgroundColor: colors.accentPrimary,
+                        borderRadius: radius.full,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            ) : null}
+
             {doc.status === 'failed' && doc.failureCode ? (
               <Surface variant="card" padding="md" radiusToken="lg">
                 <AppText variant="body" color="statusDanger" testID="note-failure-message">
@@ -234,6 +282,16 @@ export function NoteDetailScreen() {
             <Divider />
 
             <View style={{ gap: spacing.xs }}>
+              {doc.title && doc.title !== doc.originalFilename ? (
+                <AppText variant="caption" color="inkSecondary">
+                  {`${t('detail.metadata.filename')}: ${isolateBidi(doc.originalFilename)}`}
+                </AppText>
+              ) : null}
+              {doc.author ? (
+                <AppText variant="caption" color="inkSecondary">
+                  {`${t('detail.metadata.author')}: ${isolateBidi(doc.author)}`}
+                </AppText>
+              ) : null}
               <AppText
                 variant="caption"
                 color="inkSecondary"
@@ -242,6 +300,18 @@ export function NoteDetailScreen() {
                 variant="caption"
                 color="inkSecondary"
               >{`${t('detail.metadata.size')}: ${formatBytes(doc.byteSize)}`}</AppText>
+              {doc.pageCount !== null ? (
+                <AppText
+                  variant="caption"
+                  color="inkSecondary"
+                >{`${t('detail.metadata.pages')}: ${formatNumber(doc.pageCount)}`}</AppText>
+              ) : null}
+              {doc.chapterCount !== null ? (
+                <AppText
+                  variant="caption"
+                  color="inkSecondary"
+                >{`${t('detail.metadata.chapters')}: ${formatNumber(doc.chapterCount)}`}</AppText>
+              ) : null}
               {doc.language ? (
                 <AppText
                   variant="caption"
@@ -251,7 +321,7 @@ export function NoteDetailScreen() {
               <AppText
                 variant="caption"
                 color="inkSecondary"
-              >{`${t('detail.metadata.chunks')}: ${doc.chunkCount}`}</AppText>
+              >{`${t('detail.metadata.chunks')}: ${formatNumber(doc.chunkCount)}`}</AppText>
             </View>
 
             <View style={{ gap: spacing.sm }}>
@@ -303,21 +373,36 @@ export function NoteDetailScreen() {
                   chunkItems.map((chunk) => (
                     <Surface key={chunk.id} variant="card" padding="md" radiusToken="md">
                       <View style={{ gap: spacing.xs }}>
-                        {chunk.sectionPath ? (
+                        {chunk.sectionPath || chunk.chapterTitle ? (
                           <AppText variant="label" color="accentPrimary" numberOfLines={2}>
-                            {isolateBidi(chunk.sectionPath)}
+                            {isolateBidi(chunk.sectionPath ?? chunk.chapterTitle ?? '')}
                           </AppText>
                         ) : null}
                         <AppText variant="body">{chunk.content}</AppText>
                         <AppText variant="caption" color="inkSecondary">
                           {[
-                            chunk.lineStart && chunk.lineEnd
-                              ? t('detail.chunks.lines', {
-                                  start: chunk.lineStart,
-                                  end: chunk.lineEnd,
+                            chunk.pageNumber !== null
+                              ? chunk.pageEnd !== null && chunk.pageEnd > chunk.pageNumber
+                                ? t('detail.chunks.pageRange', {
+                                    start: formatNumber(chunk.pageNumber),
+                                    end: formatNumber(chunk.pageEnd),
+                                  })
+                                : t('detail.chunks.page', {
+                                    page: formatNumber(chunk.pageNumber),
+                                  })
+                              : null,
+                            chunk.chapterIndex !== null
+                              ? t('detail.chunks.chapter', {
+                                  index: formatNumber(chunk.chapterIndex),
                                 })
                               : null,
-                            t('detail.chunks.tokens', { count: chunk.tokenCount }),
+                            chunk.lineStart && chunk.lineEnd
+                              ? t('detail.chunks.lines', {
+                                  start: formatNumber(chunk.lineStart),
+                                  end: formatNumber(chunk.lineEnd),
+                                })
+                              : null,
+                            t('detail.chunks.tokens', { count: formatNumber(chunk.tokenCount) }),
                           ]
                             .filter(Boolean)
                             .join(' · ')}
@@ -348,4 +433,6 @@ const styles = StyleSheet.create({
   stepRow: { flexDirection: 'row', alignItems: 'flex-start' },
   stepBody: { flex: 1 },
   dot: { width: 12, height: 12, marginTop: 4 },
+  progressTrack: { height: 8, width: '100%', overflow: 'hidden' },
+  progressFill: { height: 8 },
 });

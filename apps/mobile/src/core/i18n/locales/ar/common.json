@@ -37,6 +37,7 @@
   },
   "citation": {
     "pageShort": "ص {{page}}",
+    "pageRangeShort": "ص {{start}} إلى {{end}}",
     "accessibilityLabel": "مرجع {{index}}: {{title}}، صفحة {{page}}",
     "accessibilityLabelNoPage": "مرجع {{index}}: {{title}}"
   }

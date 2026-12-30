@@ -137,16 +137,38 @@ export const RETRYABLE_INGESTION_FAILURE_CODES = [
   'EMBEDDING_PROVIDER_TIMEOUT',
   'EMBEDDING_PROVIDER_UNAVAILABLE',
   'STORAGE_READ_FAILED',
+  'PARSER_TIMEOUT',
   'INTERNAL_ERROR',
 ] as const;
 
 export type RetryableIngestionFailureCode = (typeof RETRYABLE_INGESTION_FAILURE_CODES)[number];
 
-export const TERMINAL_INGESTION_FAILURE_CODES = [
+/**
+ * WHY TERMINAL FAILURES SPLIT INTO INVALID-FILE VS NON-FILE SETS:
+ * When a file itself is invalid (scanned PDF, encrypted, DRM, ZIP bomb, malformed, too large),
+ * retrying can never succeed so the worker immediately releases quota_balances.storage_bytes_used
+ * (flipping documents.storage_accounted = false) and stages a durable r2_only purge.
+ * Non-file failures (missing/invalid BYOK key, quota exhausted) keep the uploaded object intact
+ * so the user can fix their key or quota and retry without re-uploading 50 MB.
+ */
+export const INVALID_FILE_TERMINAL_INGESTION_FAILURE_CODES = [
   'INVALID_FILE_SIGNATURE',
   'INVALID_UTF8_ENCODING',
   'EMPTY_DOCUMENT',
   'FILE_TOO_LARGE',
+  'SCANNED_IMAGE_PDF_UNSUPPORTED',
+  'PAGE_LIMIT_EXCEEDED',
+  'EXTRACTED_TEXT_LIMIT_EXCEEDED',
+  'PASSWORD_PROTECTED_DOCUMENT',
+  'DRM_PROTECTED_EPUB',
+  'ARCHIVE_BOMB_DETECTED',
+  'MALFORMED_DOCUMENT',
+] as const;
+
+export type InvalidFileTerminalIngestionFailureCode =
+  (typeof INVALID_FILE_TERMINAL_INGESTION_FAILURE_CODES)[number];
+
+export const NON_FILE_TERMINAL_INGESTION_FAILURE_CODES = [
   'STORAGE_QUOTA_EXCEEDED',
   'UPLOAD_EXPIRED',
   'API_KEY_REQUIRED',
@@ -154,6 +176,14 @@ export const TERMINAL_INGESTION_FAILURE_CODES = [
   'EMBEDDING_QUOTA_EXHAUSTED',
   'EMBEDDING_CONTENT_FILTERED',
   'SPACE_DELETING',
+] as const;
+
+export type NonFileTerminalIngestionFailureCode =
+  (typeof NON_FILE_TERMINAL_INGESTION_FAILURE_CODES)[number];
+
+export const TERMINAL_INGESTION_FAILURE_CODES = [
+  ...INVALID_FILE_TERMINAL_INGESTION_FAILURE_CODES,
+  ...NON_FILE_TERMINAL_INGESTION_FAILURE_CODES,
 ] as const;
 
 export type TerminalIngestionFailureCode = (typeof TERMINAL_INGESTION_FAILURE_CODES)[number];
@@ -173,6 +203,18 @@ export function isRetryableIngestionFailureCode(
     (RETRYABLE_INGESTION_FAILURE_CODES as readonly string[]).includes(code)
   );
 }
+
+export function isInvalidFileTerminalIngestionFailureCode(
+  code: string | null | undefined,
+): code is InvalidFileTerminalIngestionFailureCode {
+  return (
+    typeof code === 'string' &&
+    (INVALID_FILE_TERMINAL_INGESTION_FAILURE_CODES as readonly string[]).includes(code)
+  );
+}
+
+export const PUSH_PLATFORMS = ['android', 'ios'] as const;
+export type PushPlatform = (typeof PUSH_PLATFORMS)[number];
 
 /**
  * WHY CHAT FAILURE CODES ARE SPLIT INTO RETRYABLE AND TERMINAL SETS:
@@ -271,6 +313,16 @@ export const SYSTEM_LIMITS = {
   embeddingBatchSize: 64,
   presignedUploadExpiresSeconds: 900,
   maxBookPages: 800,
+  maxBookTitleLength: 200,
+  maxBookAuthorLength: 160,
+  maxEpubUncompressedBytes: 200 * 1024 * 1024,
+  maxEpubEntryBytes: 20 * 1024 * 1024,
+  maxEpubEntries: 500,
+  maxEpubCompressionRatio: 50,
+  maxExtractedChars: 2_500_000,
+  minPdfAvgNonWhitespaceCharsPerPage: 30,
+  parserTimeoutMs: 60_000,
+  pushTitleMaxChars: 60,
   freeByokStorageCapBytes: 50 * 1024 * 1024,
   paidStarterStorageCapBytes: 1024 * 1024 * 1024,
   paidStarterWholesaleAiCeilingUsd: 0.75,

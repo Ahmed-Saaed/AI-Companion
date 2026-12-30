@@ -30,6 +30,7 @@
   },
   "citation": {
     "pageShort": "p. {{page}}",
+    "pageRangeShort": "p. {{start}} to {{end}}",
     "accessibilityLabel": "Citation {{index}}: {{title}}, page {{page}}",
     "accessibilityLabelNoPage": "Citation {{index}}: {{title}}"
   }

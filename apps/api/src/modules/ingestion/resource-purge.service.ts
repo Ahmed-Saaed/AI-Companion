@@ -25,6 +25,7 @@ export interface PurgeJobPayload {
   readonly objectStorageKey?: string;
   readonly byteSize?: number;
   readonly storageCounted?: boolean;
+  readonly mode?: 'full' | 'r2_only';
 }
 
 const STALE_UPLOAD_MS = 60 * 60 * 1000;
@@ -44,6 +45,17 @@ export class ResourcePurgeService {
     }
     const db = this.databaseService.getDb();
     const documentId = payload.documentId;
+
+    // Invalid-file worker failures stage mode: 'r2_only' after already releasing
+    // quota_balances.storage_bytes_used and flipping storage_accounted = false. Delete
+    // only the rejected R2 object so the failed document card remains visible to the user.
+    if (payload.mode === 'r2_only') {
+      if (payload.objectStorageKey) {
+        await this.objectStorage.deleteObject(payload.objectStorageKey);
+      }
+      this.logger.log({ msg: 'rejected document R2 object purged', documentId });
+      return;
+    }
 
     await db
       .update(deletionJobs)

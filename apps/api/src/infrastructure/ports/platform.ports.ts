@@ -199,17 +199,30 @@ export interface StreamBufferPort {
   ): Promise<() => Promise<void>>;
 }
 
-export interface PushNotificationRequest {
-  readonly userId: string;
-  readonly language: SupportedUiLanguage;
+export interface PushNotificationMessage {
+  readonly expoPushToken: string;
   readonly title: string;
   readonly body: string;
   readonly dataPayload: Readonly<Record<string, string>>;
+  readonly channelId?: string;
 }
 
+export interface SendPushNotificationsResult {
+  readonly invalidTokens: readonly string[];
+  readonly retryableError?: string;
+}
+
+/**
+ * WHY BATCH NotificationPort RETURNS invalidTokens AND retryableError:
+ * Expo Push API accepts batches up to 100 messages and reports per-token
+ * DeviceNotRegistered errors separately from transient 5xx/network failures.
+ * Returning both explicitly lets PushNotificationProcessor prune dead tokens
+ * immediately while letting BullMQ retry transient Expo outages.
+ */
 export interface NotificationPort {
-  registerPushToken(userId: string, expoPushToken: string): Promise<void>;
-  sendPushNotification(request: PushNotificationRequest): Promise<void>;
+  sendPushNotifications(
+    requests: readonly PushNotificationMessage[],
+  ): Promise<SendPushNotificationsResult>;
 }
 
 export interface VerifiedStorePurchase {

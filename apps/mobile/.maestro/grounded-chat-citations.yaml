@@ -1,0 +1,28 @@
+appId: com.aicompanion.app
+---
+# Feature 7: Grounded streaming chat and citation inspection E2E flow (Spec 0006)
+- assertVisible:
+    id: 'documents-library-screen'
+- tapOn:
+    id: 'space-tab-chat'
+- assertVisible:
+    id: 'chat-screen'
+- tapOn:
+    id: 'chat-composer-input'
+- inputText: 'What did Ibn Khaldun write about asabiyyah?'
+- tapOn:
+    id: 'chat-send-button'
+- extendedWaitUntil:
+    visible:
+      id: 'citation-chip-1'
+    timeout: 15000
+- tapOn:
+    id: 'citation-chip-1'
+- assertVisible:
+    id: 'citation-inspector-sheet'
+- assertVisible:
+    id: 'citation-inspector-excerpt'
+- tapOn:
+    id: 'citation-open-note-button'
+- assertVisible:
+    id: 'note-detail-screen'

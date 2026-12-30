@@ -18,7 +18,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 5 | Account sign in and private spaces | Slice 1 | done |
 | 6 | Thin note upload and indexing | Slice 1 | in-progress |
 | 7 | Grounded streaming chat and citations | Slice 1 | in-progress |
-| 8 | Book ingestion for PDF and EPUB | Slice 2 | planned |
+| 8 | Book ingestion for PDF and EPUB | Slice 2 | in-progress |
 | 9 | Conversation history and saved bookmarks | Slice 3 | planned |
 | 10 | Bilingual semantic search | Slice 3 | planned |
 | 11 | Chapter and topic takeaways | Slice 4 | planned |
@@ -105,21 +105,30 @@ spec [0005](../specs/0005-thin-note-upload-indexing/index.md) · code in `packag
 Complete the walking skeleton loop: retrieve authorized chunks from the selected space, fence untrusted source text against prompt injection, stream a grounded answer (or state clearly when evidence is missing), and let the user tap any citation to inspect the exact source passage.
 **Done when:** a user asks a question and sees smooth incremental streaming with tappable citations backed by an initial retrieval evaluation dataset, reconnects recover cleanly from network drops, `why` notes explain prompt fencing and stream recovery, and `docs/learning/07-streaming-rag-question-bank.md` is written with collapsible self quiz answers.
 - [x] Design it (spec): `/architect grounded streaming chat and citations`
-- [ ] Build it: `/develop grounded streaming chat and citations`
-  - [ ] Add shared chat DTOs, closed failure codes, `1` based SSE schemas, `RAG_CONFIG`, port extensions, and additive Drizzle migration `0002` (`AC-1`, `AC-2`)
-  - [ ] Implement `PostgresHybridRetrievalAdapter` (literal HNSW branches + bilingual RRF), `RagPromptAssembler` (full XML fencing), `CitationMarkerFilter` (`[INSUFFICIENT_EVIDENCE]` + `[n]` verification), and text sensitive offline stubs (`AC-4`, `AC-5`, `AC-9`)
-  - [ ] Implement OpenAI and Gemini streaming adapters, `RedisStreamBufferAdapter` (dedicated duplicated `ioredis` connections, `15` min TTL, abort flags), and `ChatModule` conversations, raw Fastify SSE, replay, and cancel endpoints (`AC-3`, `AC-6`, `AC-7`)
-  - [ ] Build bilingual mobile `Chat` tab (`apps/mobile/src/app/(app)/spaces/[spaceId]/chat.tsx`), `expo/fetch` SSE reconnect + Redux `chatStreamSlice`, `(userId, spaceId)` drafts, inline `[1]` + `CitationChip` + scrollable `BottomSheet`, then run bilingual `rag-eval-v1.json` CI evals, Postgres/Redis integration tests, Maestro flow, and write `docs/learning/07-streaming-rag-question-bank.md` (`AC-8`, `AC-9`)
-- [ ] Verify it: `/check verify grounded streaming chat and citations`
-- [ ] Test it: `/test grounded streaming chat and citations`
-spec [0006](../specs/0006-grounded-streaming-chat-citations/index.md)
+- [x] Build it: `/develop grounded streaming chat and citations`
+  - [x] Add shared chat DTOs, closed failure codes, `1` based SSE schemas, `RAG_CONFIG`, port extensions, and additive Drizzle migration `0002` (`AC-1`, `AC-2`)
+  - [x] Implement `PostgresHybridRetrievalAdapter` (literal HNSW branches + bilingual RRF), `RagPromptAssembler` (full XML fencing), `CitationMarkerFilter` (`[INSUFFICIENT_EVIDENCE]` + `[n]` verification), and text sensitive offline stubs (`AC-4`, `AC-5`, `AC-9`)
+  - [x] Implement OpenAI and Gemini streaming adapters, `RedisStreamBufferAdapter` (dedicated duplicated `ioredis` connections, `15` min TTL, abort flags), and `ChatModule` conversations, raw Fastify SSE, replay, and cancel endpoints (`AC-3`, `AC-6`, `AC-7`)
+  - [x] Build bilingual mobile `Chat` tab (`apps/mobile/src/app/(app)/spaces/[spaceId]/chat.tsx`), `expo/fetch` SSE reconnect + Redux `chatStreamSlice`, `(userId, spaceId)` drafts, inline `[1]` + `CitationChip` + scrollable `BottomSheet`, then run bilingual `rag-eval-v1.json` CI evals, Postgres/Redis integration tests, Maestro flow, and write `docs/learning/07-streaming-rag-question-bank.md` (`AC-8`, `AC-9`)
+- [x] Verify it: `/check verify grounded streaming chat and citations`
+- [x] Test it: `/test grounded streaming chat and citations`
+spec [0006](../specs/0006-grounded-streaming-chat-citations/index.md) · code in `packages/shared/src/`, `apps/api/src/{infrastructure/{ai,retrieval,streaming},modules/chat}/`, `apps/api/drizzle/0002_chat_rag_columns.sql`, `apps/mobile/src/{app/(app)/spaces/[spaceId]/chat.tsx,core/store/chat-stream.slice.ts,features/chat,core/i18n/locales/*/chat.json}`
 
 ## Slice 2: Books and rich ingestion
 
-### 8. Book ingestion for PDF and EPUB · needs a decision
+### 8. Book ingestion for PDF and EPUB · in-progress
 Thicken ingestion to handle full length digital PDF books and EPUB ebooks with chapter, section, and page provenance, upload progress and cancellation, clear detection of image only scanned PDFs, parser resource limits, and a push notification when a long book finishes indexing.
 **Done when:** multi chapter PDF and EPUB books index reliably with accurate page and chapter citations, scanned image PDFs fail gracefully with a clear message, background completion sends a push notification, `why` notes explain parser safety limits, and `docs/learning/08-book-ingestion-question-bank.md` is written with collapsible self quiz answers.
-- [ ] Design it (spec): `/architect book ingestion for PDF and EPUB`
+- [x] Design it (spec): `/architect book ingestion for PDF and EPUB`
+- [ ] Build it: `/develop book ingestion for PDF and EPUB`
+  - [x] Clean up duplicate chat schemas in `packages/shared`, add book/push contracts and parser limits, extend ports, and apply additive Drizzle migration `0003` (`AC-1`, `AC-2`)
+  - [x] Implement `O(1)` streaming `inspectAndHashObject`, extend `upload-url`/`finalize`/`listDocuments`/`DELETE` (`storage_accounted` + `LATERAL` progress), and project `COALESCE(title, original_filename)` + `pageEnd` in chat retrieval (`AC-2`, `AC-3`, `AC-5`)
+  - [x] Build isolated `worker_threads` PDF (`pdfjs-dist` + CMaps) and EPUB (`yauzl` + `fast-xml-parser` + `htmlparser2` + Arabic NFKC) parsers, incremental chapter/page chunking, stage `progress_percent`, and durable `r2_only` purge on invalid file failures (`AC-4`, `AC-5`)
+  - [x] Wire `NotificationModule` (`expo-server-sdk` + stub), `PUT /v1/me/push-tokens`, `POST /v1/me/push-tokens/unregister`, `GET /v1/me` toggle state, and `notification-push` BullMQ worker with `DeviceNotRegistered` pruning (`AC-6`)
+  - [ ] Extend bilingual mobile Add Source sheet (`*/*` picker + progress/cancel), library/detail/chunk/chat provenance UI, `expo-notifications` contextual prompt, Account Settings toggle, pre Sign Out unregister, tests, and `docs/learning/08-book-ingestion-question-bank.md` (`AC-7`, `AC-8`, `AC-9`)
+- [ ] Verify it: `/check verify book ingestion for PDF and EPUB`
+- [ ] Test it: `/test book ingestion for PDF and EPUB`
+spec [0007](../specs/0007-book-ingestion-pdf-epub/index.md)
 
 ## Slice 3: Discovery and saved knowledge
 

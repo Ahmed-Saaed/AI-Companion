@@ -19,7 +19,7 @@ import {
   isValidEmbeddingModelPair,
   MESSAGE_ROLES,
   MESSAGE_STATUSES,
-  NOTE_UPLOAD_FORMATS,
+  PUSH_PLATFORMS,
   RAG_CONFIG,
   SPACE_REINDEX_STATUSES,
   SUPPORTED_SOURCE_FORMATS,
@@ -143,6 +143,7 @@ export const generationStreamEventSchema = z.discriminatedUnion('type', [
       chunkId: z.string().min(1),
       documentTitle: z.string().min(1),
       pageNumber: z.number().int().positive().nullable(),
+      pageEnd: z.number().int().positive().nullable(),
       sectionPath: z.string().nullable(),
       excerpt: z.string().min(1),
       relevanceScore: z.number().nullable(),
@@ -227,6 +228,7 @@ export const meResponseSchema = z.object({
     storageBytesLimit: z.number().int().nonnegative(),
     managedMicroUsdRemaining: z.number().int().nonnegative(),
   }),
+  bookNotificationsEnabled: z.boolean(),
 });
 
 export type MeResponse = z.infer<typeof meResponseSchema>;
@@ -360,11 +362,16 @@ export const documentDtoSchema = z.object({
   id: z.string().uuid(),
   knowledgeSpaceId: z.string().uuid(),
   originalFilename: z.string().min(1).max(SYSTEM_LIMITS.maxNoteFilenameLength),
+  title: z.string().min(1).max(SYSTEM_LIMITS.maxBookTitleLength).nullable(),
+  author: z.string().min(1).max(SYSTEM_LIMITS.maxBookAuthorLength).nullable(),
   format: z.enum(SUPPORTED_SOURCE_FORMATS),
   mimeType: z.string().min(1),
   byteSize: z.number().int().positive(),
   contentHash: z.string().regex(SHA256_LOWERCASE_HEX_REGEX),
   status: z.enum(DOCUMENT_INGESTION_STATES),
+  pageCount: z.number().int().positive().nullable(),
+  chapterCount: z.number().int().positive().nullable(),
+  latestJobProgressPercent: z.number().int().min(0).max(100).nullable(),
   language: z.enum(DOCUMENT_LANGUAGES).nullable(),
   failureCode: z.enum(INGESTION_FAILURE_CODES).nullable(),
   indexedAt: z.string().nullable(),
@@ -378,6 +385,7 @@ export const latestIngestionJobDtoSchema = z.object({
   id: z.string().uuid(),
   status: z.enum(INGESTION_JOB_STATUSES),
   attempts: z.number().int().nonnegative(),
+  progressPercent: z.number().int().min(0).max(100),
   lastErrorCode: z.enum(INGESTION_FAILURE_CODES).nullable(),
   startedAt: z.string().nullable(),
   completedAt: z.string().nullable(),
@@ -398,6 +406,10 @@ export const documentChunkPreviewDtoSchema = z.object({
   ordinal: z.number().int().nonnegative(),
   content: z.string(),
   tokenCount: z.number().int().nonnegative(),
+  pageNumber: z.number().int().positive().nullable(),
+  pageEnd: z.number().int().positive().nullable(),
+  chapterIndex: z.number().int().positive().nullable(),
+  chapterTitle: z.string().nullable(),
   sectionPath: z.string().nullable(),
   charStart: z.number().int().nonnegative().nullable(),
   charEnd: z.number().int().nonnegative().nullable(),
@@ -418,8 +430,8 @@ export type DocumentIdParam = z.infer<typeof documentIdParamSchema>;
 export const createUploadUrlRequestSchema = z
   .object({
     originalFilename: z.string().trim().min(1).max(SYSTEM_LIMITS.maxNoteFilenameLength),
-    format: z.enum(NOTE_UPLOAD_FORMATS),
-    byteSize: z.number().int().min(1).max(SYSTEM_LIMITS.maxTextNoteBytes),
+    format: z.enum(SUPPORTED_SOURCE_FORMATS),
+    byteSize: z.number().int().min(1).max(SYSTEM_LIMITS.maxFileBytes),
     contentHash: z.string().regex(SHA256_LOWERCASE_HEX_REGEX, {
       message: 'contentHash must be a lowercase 64-character hex SHA256 digest',
     }),
@@ -433,6 +445,18 @@ export const createUploadUrlRequestSchema = z
         code: z.ZodIssueCode.custom,
         message: `originalFilename must end with ${expectedExtension} to match format '${data.format}'`,
         path: ['originalFilename'],
+      });
+    }
+
+    const maxBytes =
+      data.format === 'txt' || data.format === 'md'
+        ? SYSTEM_LIMITS.maxTextNoteBytes
+        : SYSTEM_LIMITS.maxFileBytes;
+    if (data.byteSize > maxBytes) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `byteSize must be at most ${maxBytes} bytes for format '${data.format}'`,
+        path: ['byteSize'],
       });
     }
   });
@@ -600,6 +624,7 @@ export const messageCitationDtoSchema = z.object({
   chunkId: z.string().uuid(),
   documentTitle: z.string().min(1),
   pageNumber: z.number().int().positive().nullable(),
+  pageEnd: z.number().int().positive().nullable(),
   sectionPath: z.string().nullable(),
   excerpt: z.string().min(1),
   relevanceScore: z.number().nullable(),
@@ -683,3 +708,44 @@ export const cancelGenerationResponseSchema = z.object({
 });
 
 export type CancelGenerationResponse = z.infer<typeof cancelGenerationResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Feature 8: Push notification token registration contracts (Spec 0007)
+// ---------------------------------------------------------------------------
+
+export const EXPO_PUSH_TOKEN_REGEX = /^Expo(?:nent)?PushToken\[[A-Za-z0-9_-]{8,128}\]$/;
+
+export const registerPushTokenRequestSchema = z
+  .object({
+    expoPushToken: z.string().regex(EXPO_PUSH_TOKEN_REGEX, {
+      message: 'expoPushToken must be a valid Expo push token',
+    }),
+    platform: z.enum(PUSH_PLATFORMS),
+    bookNotificationsEnabled: z.boolean().optional(),
+  })
+  .strict();
+
+export type RegisterPushTokenRequest = z.infer<typeof registerPushTokenRequestSchema>;
+
+export const registerPushTokenResponseSchema = z.object({
+  registered: z.literal(true),
+  bookNotificationsEnabled: z.boolean(),
+});
+
+export type RegisterPushTokenResponse = z.infer<typeof registerPushTokenResponseSchema>;
+
+export const unregisterPushTokenRequestSchema = z
+  .object({
+    expoPushToken: z.string().regex(EXPO_PUSH_TOKEN_REGEX, {
+      message: 'expoPushToken must be a valid Expo push token',
+    }),
+  })
+  .strict();
+
+export type UnregisterPushTokenRequest = z.infer<typeof unregisterPushTokenRequestSchema>;
+
+export const unregisterPushTokenResponseSchema = z.object({
+  unregistered: z.literal(true),
+});
+
+export type UnregisterPushTokenResponse = z.infer<typeof unregisterPushTokenResponseSchema>;

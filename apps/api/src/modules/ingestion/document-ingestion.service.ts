@@ -18,14 +18,15 @@ import { ConfigService } from '@nestjs/config';
 import {
   createEntityId,
   detectDocumentLanguage,
+  isInvalidFileTerminalIngestionFailureCode,
   normalizeArabicSearchText,
   SYSTEM_LIMITS,
   type AiProviderId,
   type EmbeddingModelId,
   type IngestionFailureCode,
-  type NoteUploadFormat,
+  type SupportedSourceFormat,
 } from '@ai-companion/shared';
-import { and, asc, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, notExists, sql } from 'drizzle-orm';
 import type { ApiEnv } from '../../config/env.schema.js';
 import { DatabaseService } from '../../infrastructure/database/database.service.js';
 import {
@@ -34,18 +35,24 @@ import {
   documents,
   ingestionJobs,
   knowledgeSpaces,
+  outboxJobs,
+  quotaBalances,
   usageLedger,
   userApiKeys,
   userProfiles,
 } from '../../infrastructure/database/schema/index.js';
 import {
   CREDENTIAL_VAULT_PORT,
+  DOCUMENT_PARSER_PORT,
   EMBEDDING_PROVIDER_PORT,
   NormalizedProviderException,
   OBJECT_STORAGE_PORT,
+  OUTBOX_JOB_PORT,
   type CredentialVaultPort,
+  type DocumentParserPort,
   type EmbeddingProviderPort,
   type ObjectStoragePort,
+  type OutboxJobPort,
   type ResolvedAiCredential,
 } from '../../infrastructure/ports/index.js';
 import { IngestionValidationService } from '../documents/ingestion-validation.service.js';
@@ -107,8 +114,10 @@ export class DocumentIngestionService {
     private readonly validationService: IngestionValidationService,
     private readonly chunker: MarkdownChunkerService,
     @Inject(OBJECT_STORAGE_PORT) private readonly objectStorage: ObjectStoragePort,
+    @Inject(DOCUMENT_PARSER_PORT) private readonly documentParser: DocumentParserPort,
     @Inject(EMBEDDING_PROVIDER_PORT) private readonly embeddings: EmbeddingProviderPort,
     @Inject(CREDENTIAL_VAULT_PORT) private readonly vault: CredentialVaultPort,
+    @Inject(OUTBOX_JOB_PORT) private readonly outboxJobPort: OutboxJobPort,
   ) {}
 
   /**
@@ -222,18 +231,20 @@ export class DocumentIngestionService {
       .limit(1);
 
     const resumeAtEmbedding = row.status === 'embedding' && existingChunk !== undefined;
+    const format = row.format as SupportedSourceFormat;
     if (!resumeAtEmbedding) {
-      await this.extractAndChunk(payload, row.objectStorageKey, row.format as NoteUploadFormat);
+      await this.extractAndChunk(payload, row.objectStorageKey, format);
     }
 
     await this.embedMissingChunks(payload, provider, model);
-    await this.finishIndexing(payload);
+    await this.finishIndexing(payload, format);
   }
 
   private async guardedTransition(
     payload: IngestJobPayload,
     from: readonly string[],
     to: string,
+    progressPercent?: number,
   ): Promise<void> {
     const db = this.databaseService.getDb();
     const updated = await db
@@ -251,21 +262,127 @@ export class DocumentIngestionService {
     if (updated.length === 0) {
       throw new IngestionCancelledSignal();
     }
+    if (progressPercent !== undefined) {
+      await db
+        .update(ingestionJobs)
+        .set({
+          progressPercent: sql`GREATEST(${ingestionJobs.progressPercent}, ${progressPercent})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(ingestionJobs.id, payload.ingestionJobId));
+    }
   }
 
   private async extractAndChunk(
     payload: IngestJobPayload,
     objectKey: string,
-    format: NoteUploadFormat,
+    format: SupportedSourceFormat,
   ): Promise<void> {
     await this.guardedTransition(
       payload,
       ['queued', 'extracting', 'chunking', 'embedding'],
       'extracting',
+      15,
     );
 
     const tempDir = await mkdtemp(join(tmpdir(), 'ai-companion-ingest-'));
-    const tempFile = join(tempDir, 'note.txt');
+    const tempFile = join(tempDir, `source.${format}`);
+
+    if (format === 'pdf' || format === 'epub') {
+      let parseOutcome;
+      try {
+        try {
+          await this.objectStorage.downloadObjectToTempFile(objectKey, tempFile);
+        } catch {
+          throw new RetryableIngestionError('STORAGE_READ_FAILED');
+        }
+
+        parseOutcome = await this.documentParser.parseFromTempFile({
+          tempFilePath: tempFile,
+          format,
+          maxPages: SYSTEM_LIMITS.maxBookPages,
+          maxExtractedChars: SYSTEM_LIMITS.maxExtractedChars,
+          timeoutMs: SYSTEM_LIMITS.parserTimeoutMs,
+        });
+      } finally {
+        await rm(tempDir, { recursive: true, force: true });
+      }
+
+      if (parseOutcome.status === 'rejected') {
+        if (parseOutcome.failureCode === 'PARSER_TIMEOUT') {
+          throw new RetryableIngestionError('PARSER_TIMEOUT');
+        }
+        throw new TerminalIngestionError(parseOutcome.failureCode);
+      }
+
+      await this.guardedTransition(payload, ['extracting'], 'chunking', 35);
+
+      const bookChunks = this.chunker.chunkBookSegments(parseOutcome.segments);
+      if (bookChunks.length === 0) {
+        throw new TerminalIngestionError('EMPTY_DOCUMENT');
+      }
+
+      const db = this.databaseService.getDb();
+      await db.transaction(async (tx) => {
+        await tx.delete(documentChunks).where(eq(documentChunks.documentId, payload.documentId));
+        for (let i = 0; i < bookChunks.length; i += 200) {
+          const slice = bookChunks.slice(i, i + 200);
+          await tx.insert(documentChunks).values(
+            slice.map((chunk) => ({
+              id: createEntityId(),
+              documentId: payload.documentId,
+              knowledgeSpaceId: payload.spaceId,
+              ownerUserId: payload.ownerUserId,
+              ordinal: chunk.ordinal,
+              content: chunk.content,
+              normalizedContent: normalizeArabicSearchText(chunk.content),
+              tokenCount: chunk.tokenCount,
+              pageNumber: chunk.pageNumber,
+              sectionPath: chunk.sectionPath,
+              charStart: chunk.charStart,
+              charEnd: chunk.charEnd,
+              metadata: {
+                chapterIndex: chunk.chapterIndex,
+                chapterTitle: chunk.chapterTitle,
+                pageEnd: chunk.pageEnd,
+                spineHref: chunk.spineHref,
+              },
+            })),
+          );
+        }
+        const moved = await tx
+          .update(documents)
+          .set({
+            status: 'embedding',
+            title: parseOutcome.title,
+            author: parseOutcome.author,
+            pageCount: parseOutcome.totalPages,
+            chapterCount: parseOutcome.chapterCount,
+            language: parseOutcome.detectedLanguage,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(documents.id, payload.documentId),
+              eq(documents.ownerUserId, payload.ownerUserId),
+              eq(documents.status, 'chunking'),
+            ),
+          )
+          .returning({ id: documents.id });
+        if (moved.length === 0) {
+          throw new IngestionCancelledSignal();
+        }
+        await tx
+          .update(ingestionJobs)
+          .set({
+            progressPercent: sql`GREATEST(${ingestionJobs.progressPercent}, 40)`,
+            updatedAt: new Date(),
+          })
+          .where(eq(ingestionJobs.id, payload.ingestionJobId));
+      });
+      return;
+    }
+
     let normalizedText: string;
     try {
       try {
@@ -286,7 +403,7 @@ export class DocumentIngestionService {
       await rm(tempDir, { recursive: true, force: true });
     }
 
-    await this.guardedTransition(payload, ['extracting'], 'chunking');
+    await this.guardedTransition(payload, ['extracting'], 'chunking', 35);
 
     const language = detectDocumentLanguage(normalizedText);
     const chunks = this.chunker.chunk(normalizedText, format);
@@ -336,6 +453,13 @@ export class DocumentIngestionService {
       if (moved.length === 0) {
         throw new IngestionCancelledSignal();
       }
+      await tx
+        .update(ingestionJobs)
+        .set({
+          progressPercent: sql`GREATEST(${ingestionJobs.progressPercent}, 40)`,
+          updatedAt: new Date(),
+        })
+        .where(eq(ingestionJobs.id, payload.ingestionJobId));
     });
   }
 
@@ -408,6 +532,17 @@ export class DocumentIngestionService {
     const { credential } = await this.resolveCredential(payload.ownerUserId, provider);
     const controller = new AbortController();
 
+    const [totalRow] = await db
+      .select({ totalChunks: count() })
+      .from(documentChunks)
+      .where(
+        and(
+          eq(documentChunks.documentId, payload.documentId),
+          eq(documentChunks.ownerUserId, payload.ownerUserId),
+        ),
+      );
+    const totalChunks = Math.max(1, Number(totalRow?.totalChunks ?? 1));
+
     for (;;) {
       const pending = await db
         .select({
@@ -463,6 +598,10 @@ export class DocumentIngestionService {
           ? Math.round(inputTokens * MICRO_USD_PER_TOKEN[provider])
           : 0;
 
+      const lastOrdinalInBatch = pending[pending.length - 1]?.ordinal ?? first.ordinal;
+      const embeddedChunks = Math.min(totalChunks, lastOrdinalInBatch + 1);
+      const progressPercent = Math.min(95, 40 + Math.floor((55 * embeddedChunks) / totalChunks));
+
       await db.transaction(async (tx) => {
         await tx
           .insert(documentChunkEmbeddings)
@@ -498,27 +637,76 @@ export class DocumentIngestionService {
             idempotencyKey: `embed_${payload.ingestionJobId}_batch_${batchIndex}`,
           })
           .onConflictDoNothing({ target: usageLedger.idempotencyKey });
+        await tx
+          .update(ingestionJobs)
+          .set({
+            progressPercent: sql`GREATEST(${ingestionJobs.progressPercent}, ${progressPercent})`,
+            updatedAt: new Date(),
+          })
+          .where(eq(ingestionJobs.id, payload.ingestionJobId));
       });
     }
   }
 
-  private async finishIndexing(payload: IngestJobPayload): Promise<void> {
+  private async finishIndexing(
+    payload: IngestJobPayload,
+    format: SupportedSourceFormat,
+  ): Promise<void> {
     const db = this.databaseService.getDb();
-    const updated = await db
-      .update(documents)
-      .set({ status: 'indexed', indexedAt: new Date(), failureCode: null, updatedAt: new Date() })
-      .where(
-        and(
-          eq(documents.id, payload.documentId),
-          eq(documents.ownerUserId, payload.ownerUserId),
-          eq(documents.status, 'embedding'),
-        ),
-      )
-      .returning({ id: documents.id });
-    if (updated.length === 0) {
-      throw new IngestionCancelledSignal();
+    let stagedPush = false;
+
+    await db.transaction(async (tx) => {
+      const now = new Date();
+      const updated = await tx
+        .update(documents)
+        .set({ status: 'indexed', indexedAt: now, failureCode: null, updatedAt: now })
+        .where(
+          and(
+            eq(documents.id, payload.documentId),
+            eq(documents.ownerUserId, payload.ownerUserId),
+            eq(documents.status, 'embedding'),
+          ),
+        )
+        .returning({ id: documents.id });
+      if (updated.length === 0) {
+        throw new IngestionCancelledSignal();
+      }
+      await tx
+        .update(ingestionJobs)
+        .set({
+          status: 'completed',
+          progressPercent: 100,
+          completedAt: now,
+          lastErrorCode: null,
+          updatedAt: now,
+        })
+        .where(eq(ingestionJobs.id, payload.ingestionJobId));
+
+      if (format === 'pdf' || format === 'epub') {
+        await tx
+          .insert(outboxJobs)
+          .values({
+            id: createEntityId(),
+            ownerUserId: payload.ownerUserId,
+            topic: 'notification.push',
+            deduplicationJobId: `notification.push_doc_${payload.ingestionJobId}`,
+            payload: {
+              documentId: payload.documentId,
+              spaceId: payload.spaceId,
+              ownerUserId: payload.ownerUserId,
+              outcome: 'indexed',
+              failureCode: null,
+            },
+            status: 'pending',
+          })
+          .onConflictDoNothing({ target: outboxJobs.deduplicationJobId });
+        stagedPush = true;
+      }
+    });
+
+    if (stagedPush) {
+      await this.outboxJobPort.triggerImmediateRelaySweep().catch(() => undefined);
     }
-    await this.completeJob(payload);
   }
 
   private async completeJob(payload: IngestJobPayload): Promise<void> {
@@ -527,6 +715,7 @@ export class DocumentIngestionService {
       .update(ingestionJobs)
       .set({
         status: 'completed',
+        progressPercent: 100,
         completedAt: new Date(),
         lastErrorCode: null,
         updatedAt: new Date(),
@@ -560,27 +749,130 @@ export class DocumentIngestionService {
     });
   }
 
+  /**
+   * WHY INVALID-FILE TERMINAL FAILURES RELEASE STORAGE AND STAGE r2_only PURGE ATOMICALLY:
+   * Rejecting a 50 MB scanned PDF or ZIP bomb can never succeed on retry. Inside one
+   * quota_balances FOR UPDATE transaction we flip documents.storage_accounted = false,
+   * decrement storage_bytes_used once, and stage a durable resource.hard-purge (mode: r2_only)
+   * outbox row so the rejected object is freed without leaving 50 MB orphans or risking a
+   * double decrement when the user later deletes the failed card.
+   */
   private async markFailed(payload: IngestJobPayload, code: IngestionFailureCode): Promise<void> {
     const db = this.databaseService.getDb();
-    await db
-      .update(documents)
-      .set({ status: 'failed', failureCode: code, updatedAt: new Date() })
-      .where(
-        and(
-          eq(documents.id, payload.documentId),
-          eq(documents.ownerUserId, payload.ownerUserId),
-          inArray(documents.status, ['queued', 'extracting', 'chunking', 'embedding']),
-        ),
-      );
-    await db
-      .update(ingestionJobs)
-      .set({
-        status: 'failed',
-        lastErrorCode: code,
-        completedAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(ingestionJobs.id, payload.ingestionJobId));
+    const isInvalidFile = isInvalidFileTerminalIngestionFailureCode(code);
+    let shouldWakeOutbox = false;
+
+    await db.transaction(async (tx) => {
+      const now = new Date();
+      if (isInvalidFile) {
+        await tx
+          .select({ ownerUserId: quotaBalances.ownerUserId })
+          .from(quotaBalances)
+          .where(eq(quotaBalances.ownerUserId, payload.ownerUserId))
+          .for('update');
+      }
+
+      const [existingDoc] = await tx
+        .select({
+          id: documents.id,
+          format: documents.format,
+          byteSize: documents.byteSize,
+          objectStorageKey: documents.objectStorageKey,
+          storageAccounted: documents.storageAccounted,
+          status: documents.status,
+        })
+        .from(documents)
+        .where(
+          and(
+            eq(documents.id, payload.documentId),
+            eq(documents.ownerUserId, payload.ownerUserId),
+            inArray(documents.status, ['queued', 'extracting', 'chunking', 'embedding']),
+          ),
+        )
+        .for('update')
+        .limit(1);
+
+      if (existingDoc) {
+        await tx
+          .update(documents)
+          .set({
+            status: 'failed',
+            failureCode: code,
+            ...(isInvalidFile ? { storageAccounted: false } : {}),
+            updatedAt: now,
+          })
+          .where(eq(documents.id, existingDoc.id));
+
+        if (isInvalidFile) {
+          if (existingDoc.storageAccounted) {
+            await tx
+              .update(quotaBalances)
+              .set({
+                storageBytesUsed: sql`GREATEST(${quotaBalances.storageBytesUsed} - ${Number(existingDoc.byteSize)}, 0)`,
+                updatedAt: now,
+              })
+              .where(eq(quotaBalances.ownerUserId, payload.ownerUserId));
+          }
+
+          await tx
+            .insert(outboxJobs)
+            .values({
+              id: createEntityId(),
+              ownerUserId: payload.ownerUserId,
+              topic: 'resource.hard-purge',
+              deduplicationJobId: `resource.hard-purge_r2_${payload.documentId}`,
+              payload: {
+                targetType: 'document',
+                targetId: payload.documentId,
+                documentId: payload.documentId,
+                spaceId: payload.spaceId,
+                ownerUserId: payload.ownerUserId,
+                objectStorageKey: existingDoc.objectStorageKey,
+                mode: 'r2_only',
+              },
+              status: 'pending',
+            })
+            .onConflictDoNothing({ target: outboxJobs.deduplicationJobId });
+          shouldWakeOutbox = true;
+        }
+
+        if (existingDoc.format === 'pdf' || existingDoc.format === 'epub') {
+          await tx
+            .insert(outboxJobs)
+            .values({
+              id: createEntityId(),
+              ownerUserId: payload.ownerUserId,
+              topic: 'notification.push',
+              deduplicationJobId: `notification.push_doc_${payload.ingestionJobId}`,
+              payload: {
+                documentId: payload.documentId,
+                spaceId: payload.spaceId,
+                ownerUserId: payload.ownerUserId,
+                outcome: 'failed',
+                failureCode: code,
+              },
+              status: 'pending',
+            })
+            .onConflictDoNothing({ target: outboxJobs.deduplicationJobId });
+          shouldWakeOutbox = true;
+        }
+      }
+
+      await tx
+        .update(ingestionJobs)
+        .set({
+          status: 'failed',
+          lastErrorCode: code,
+          completedAt: now,
+          updatedAt: now,
+        })
+        .where(eq(ingestionJobs.id, payload.ingestionJobId));
+    });
+
+    if (shouldWakeOutbox) {
+      await this.outboxJobPort.triggerImmediateRelaySweep().catch(() => undefined);
+    }
+
     this.logger.warn({
       msg: 'ingestion failed',
       documentId: payload.documentId,

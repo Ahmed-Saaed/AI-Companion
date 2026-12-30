@@ -4,7 +4,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useTranslation } from 'react-i18next';
 import { FilePlus2, PenLine } from 'lucide-react-native';
 import { SYSTEM_LIMITS, type DocumentDto } from '@ai-companion/shared';
+import {
+  readStoredPushToken,
+  requestAndGetExpoPushToken,
+} from '@/core/notifications/book-notifications';
 import { useTheme } from '@/core/theme';
+import { useRegisterPushTokenMutation } from '@/features/account/account.api';
 import { BottomSheet, Button, AppText, TextField } from '@/shared/ui';
 import {
   clearQuickNoteDraft,
@@ -60,9 +65,29 @@ export function AddNoteSheet({
     [onAccepted, spaceId, userId],
   );
 
+  const [registerPushToken] = useRegisterPushTokenMutation();
+  const promptedPushRef = useRef(false);
+
+  const handleBookUploadStarted = useCallback(() => {
+    if (promptedPushRef.current || readStoredPushToken()) {
+      return;
+    }
+    promptedPushRef.current = true;
+    void requestAndGetExpoPushToken().then((result) => {
+      if (result.status === 'granted') {
+        void registerPushToken({
+          expoPushToken: result.token,
+          platform: result.platform,
+          bookNotificationsEnabled: true,
+        }).catch(() => undefined);
+      }
+    });
+  }, [registerPushToken]);
+
   const { phase, duplicate, uploadFile, cancelUpload, saveQuickNote, reset } = useNoteUpload(
     spaceId,
     handleAccepted,
+    { onBookUploadStarted: handleBookUploadStarted },
   );
 
   // Restore the (userId, spaceId) scoped draft once per space when the sheet first opens.

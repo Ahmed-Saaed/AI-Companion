@@ -5,7 +5,7 @@
  * English/Arabic detection, Arabic diacritic/letter normalization, and ASCII-safe object
  * storage filename derivation with zero Node.js or React Native runtime dependencies.
  */
-import type { DocumentLanguage, NoteUploadFormat } from './domain.js';
+import type { DocumentLanguage, NoteUploadFormat, SupportedSourceFormat } from './domain.js';
 
 const ARABIC_LETTER_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/g;
 const LATIN_LETTER_REGEX = /[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F]/g;
@@ -59,6 +59,25 @@ export function detectDocumentLanguage(text: string): DocumentLanguage {
   return 'mixed';
 }
 
+export function getDeterministicDocumentMimeType(
+  format: SupportedSourceFormat,
+):
+  | 'text/plain; charset=utf-8'
+  | 'text/markdown; charset=utf-8'
+  | 'application/pdf'
+  | 'application/epub+zip' {
+  switch (format) {
+    case 'pdf':
+      return 'application/pdf';
+    case 'epub':
+      return 'application/epub+zip';
+    case 'md':
+      return 'text/markdown; charset=utf-8';
+    case 'txt':
+      return 'text/plain; charset=utf-8';
+  }
+}
+
 export function getDeterministicNoteMimeType(
   format: NoteUploadFormat,
 ): 'text/plain; charset=utf-8' | 'text/markdown; charset=utf-8' {
@@ -67,11 +86,14 @@ export function getDeterministicNoteMimeType(
 
 /**
  * WHY ASCII-SAFE normalized_filename:
- * Users upload Arabic or Unicode note titles (stored verbatim in original_filename),
+ * Users upload Arabic or Unicode book/note titles (stored verbatim in original_filename),
  * while R2/S3 object keys stay strictly ASCII ([a-z0-9._-]) so presigned URLs,
  * SigV4 canonical paths, and Content-Disposition headers never suffer encoding mismatches.
  */
-export function normalizeNoteFilename(originalFilename: string, format: NoteUploadFormat): string {
+export function normalizeDocumentFilename(
+  originalFilename: string,
+  format: SupportedSourceFormat,
+): string {
   const expectedExt = `.${format}`;
   const trimmed = originalFilename.trim();
   const withoutExt = trimmed.toLowerCase().endsWith(expectedExt)
@@ -87,7 +109,27 @@ export function normalizeNoteFilename(originalFilename: string, format: NoteUplo
     .slice(0, 120);
 
   if (asciiStem.length === 0) {
-    return `note${expectedExt}`;
+    const fallbackStem = format === 'pdf' || format === 'epub' ? 'book' : 'note';
+    return `${fallbackStem}${expectedExt}`;
   }
   return `${asciiStem}${expectedExt}`;
+}
+
+export function normalizeNoteFilename(originalFilename: string, format: NoteUploadFormat): string {
+  return normalizeDocumentFilename(originalFilename, format);
+}
+
+/**
+ * WHY CODE-POINT SAFE TRIMMING:
+ * JavaScript String.prototype.slice() splits UTF-16 surrogate pairs (such as emoji or
+ * astral-plane symbols), producing invalid lone surrogates in JSON or push payloads.
+ * Iterating code points via Array.from() guarantees valid Unicode boundaries.
+ */
+export function trimToCodePoints(input: string, maxCodePoints: number): string {
+  const trimmed = input.trim();
+  const codePoints = Array.from(trimmed);
+  if (codePoints.length <= maxCodePoints) {
+    return trimmed;
+  }
+  return codePoints.slice(0, maxCodePoints).join('').trim();
 }

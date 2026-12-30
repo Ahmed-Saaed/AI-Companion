@@ -6,6 +6,7 @@ import type showcase from './locales/en/showcase.json';
 import type auth from './locales/en/auth.json';
 import type spaces from './locales/en/spaces.json';
 import type documents from './locales/en/documents.json';
+import type chat from './locales/en/chat.json';
 
 declare module 'i18next' {
   interface CustomTypeOptions {
@@ -18,6 +19,7 @@ declare module 'i18next' {
       auth: typeof auth;
       spaces: typeof spaces;
       documents: typeof documents;
+      chat: typeof chat;
     };
   }
 }

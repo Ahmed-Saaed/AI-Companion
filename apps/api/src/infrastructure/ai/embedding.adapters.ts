@@ -30,6 +30,52 @@ const REQUEST_TIMEOUT_MS = 30_000;
  * passages across morphological inflections while keeping off-topic queries below the 0.25
  * cosine similarity floor with zero external API keys.
  */
+const STUB_STOPWORDS = new Set([
+  'the',
+  'is',
+  'are',
+  'was',
+  'were',
+  'in',
+  'on',
+  'at',
+  'of',
+  'to',
+  'for',
+  'and',
+  'or',
+  'a',
+  'an',
+  'what',
+  'who',
+  'how',
+  'why',
+  'when',
+  'where',
+  'which',
+  'did',
+  'does',
+  'do',
+  'be',
+  'by',
+  'with',
+  'في',
+  'من',
+  'علي',
+  'الي',
+  'عن',
+  'ما',
+  'هي',
+  'هو',
+  'ان',
+  'التي',
+  'الذي',
+  'كم',
+  'كيف',
+  'هل',
+  'لا',
+]);
+
 export function deterministicStubVector(text: string): number[] {
   const raw = new Array<number>(EMBEDDING_VECTOR_DIMENSIONS).fill(0);
   const normalized = normalizeArabicSearchText(text)
@@ -37,7 +83,7 @@ export function deterministicStubVector(text: string): number[] {
     .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
     .trim();
 
-  const words = normalized.split(/\s+/).filter((w) => w.length >= 2);
+  const words = normalized.split(/\s+/).filter((w) => w.length >= 2 && !STUB_STOPWORDS.has(w));
   const addFeature = (feature: string, weight: number): void => {
     const digest = createHash('sha256').update(feature).digest();
     const index = digest.readUInt16BE(0) % EMBEDDING_VECTOR_DIMENSIONS;

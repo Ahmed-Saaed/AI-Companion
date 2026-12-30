@@ -1,4 +1,14 @@
-import { meResponseSchema, type MeResponse, type UpdateMeRequest } from '@ai-companion/shared';
+import {
+  meResponseSchema,
+  registerPushTokenResponseSchema,
+  unregisterPushTokenResponseSchema,
+  type MeResponse,
+  type RegisterPushTokenRequest,
+  type RegisterPushTokenResponse,
+  type UnregisterPushTokenRequest,
+  type UnregisterPushTokenResponse,
+  type UpdateMeRequest,
+} from '@ai-companion/shared';
 import { baseApi } from '@/core/api/base-api';
 
 export const accountApi = baseApi.injectEndpoints({
@@ -17,7 +27,30 @@ export const accountApi = baseApi.injectEndpoints({
       transformResponse: (raw: unknown) => meResponseSchema.parse(raw),
       invalidatesTags: ['Me'],
     }),
+    registerPushToken: builder.mutation<RegisterPushTokenResponse, RegisterPushTokenRequest>({
+      query: (body) => ({
+        url: '/v1/me/push-tokens',
+        method: 'PUT',
+        body,
+      }),
+      transformResponse: (raw: unknown) => registerPushTokenResponseSchema.parse(raw),
+      invalidatesTags: ['Me'],
+    }),
+    unregisterPushToken: builder.mutation<UnregisterPushTokenResponse, UnregisterPushTokenRequest>({
+      query: (body) => ({
+        url: '/v1/me/push-tokens/unregister',
+        method: 'POST',
+        body,
+      }),
+      transformResponse: (raw: unknown) => unregisterPushTokenResponseSchema.parse(raw),
+      invalidatesTags: ['Me'],
+    }),
   }),
 });
 
-export const { useGetMeQuery, useUpdateMeMutation } = accountApi;
+export const {
+  useGetMeQuery,
+  useUpdateMeMutation,
+  useRegisterPushTokenMutation,
+  useUnregisterPushTokenMutation,
+} = accountApi;

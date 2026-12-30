@@ -11,7 +11,12 @@
  */
 import { useCallback, useRef, useState } from 'react';
 import { File, UploadType, type UploadTask } from 'expo-file-system';
-import type { DocumentDto, IngestionFailureCode, NoteUploadFormat } from '@ai-companion/shared';
+import {
+  SYSTEM_LIMITS,
+  type DocumentDto,
+  type IngestionFailureCode,
+  type SupportedSourceFormat,
+} from '@ai-companion/shared';
 import {
   readApiError,
   useCreateQuickNoteMutation,
@@ -23,6 +28,7 @@ import {
 export type UploadErrorKey =
   | 'unsupported'
   | 'tooLarge'
+  | 'tooLargeBook'
   | 'invalid'
   | 'concurrency'
   | 'quota'
@@ -55,8 +61,14 @@ export interface PickedNoteFile {
   readonly name: string;
 }
 
-function formatFromName(name: string): NoteUploadFormat | null {
-  const lower = name.toLowerCase();
+export function formatFromFilename(name: string): SupportedSourceFormat | null {
+  const lower = name.trim().toLowerCase();
+  if (lower.endsWith('.pdf')) {
+    return 'pdf';
+  }
+  if (lower.endsWith('.epub')) {
+    return 'epub';
+  }
   if (lower.endsWith('.md')) {
     return 'md';
   }
@@ -64,6 +76,20 @@ function formatFromName(name: string): NoteUploadFormat | null {
     return 'txt';
   }
   return null;
+}
+
+export function trimFilenamePreservingExtension(
+  rawName: string,
+  format: SupportedSourceFormat,
+): string {
+  const trimmed = rawName.trim();
+  if (trimmed.length <= SYSTEM_LIMITS.maxNoteFilenameLength) {
+    return trimmed;
+  }
+  const ext = `.${format}`;
+  const stemBudget = SYSTEM_LIMITS.maxNoteFilenameLength - ext.length;
+  const stem = trimmed.slice(0, trimmed.length - ext.length);
+  return `${Array.from(stem).slice(0, stemBudget).join('').trim()}${ext}`;
 }
 
 function mapErrorCode(
@@ -98,7 +124,11 @@ function readExistingDuplicate(details: Record<string, unknown> | undefined): {
   };
 }
 
-export function useNoteUpload(spaceId: string, onAccepted: (document: DocumentDto) => void) {
+export function useNoteUpload(
+  spaceId: string,
+  onAccepted: (document: DocumentDto) => void,
+  options?: { readonly onBookUploadStarted?: () => void },
+) {
   const [phase, setPhase] = useState<UploadPhase>({ kind: 'idle' });
   const [duplicate, setDuplicate] = useState<DuplicatePrompt | null>(null);
   const taskRef = useRef<UploadTask | null>(null);
@@ -165,25 +195,38 @@ export function useNoteUpload(spaceId: string, onAccepted: (document: DocumentDt
   const uploadFile = useCallback(
     async (picked: PickedNoteFile, allowDuplicate = false): Promise<void> => {
       cancelledRef.current = false;
-      const format = formatFromName(picked.name);
+      const format = formatFromFilename(picked.name);
       if (!format) {
         setPhase({ kind: 'error', key: 'unsupported' });
         return;
       }
 
+      const isBook = format === 'pdf' || format === 'epub';
+      const maxBytes = isBook ? SYSTEM_LIMITS.maxFileBytes : SYSTEM_LIMITS.maxTextNoteBytes;
+      const safeName = trimFilenamePreservingExtension(picked.name, format);
+
       setPhase({ kind: 'hashing' });
       let documentId: string | null = null;
       let task: UploadTask | null = null;
+      const file = new File(picked.uri);
+      let keepCachedFileForDuplicateRetry = false;
       try {
-        const file = new File(picked.uri);
         const byteSize = file.size;
+        if (byteSize > maxBytes) {
+          setPhase({ kind: 'error', key: isBook ? 'tooLargeBook' : 'tooLarge' });
+          return;
+        }
         const contentHash = await file.digest('SHA-256');
 
         const created = await createUploadUrl({
           spaceId,
-          body: { originalFilename: picked.name, format, byteSize, contentHash, allowDuplicate },
+          body: { originalFilename: safeName, format, byteSize, contentHash, allowDuplicate },
         }).unwrap();
         documentId = created.document.id;
+
+        if (isBook) {
+          options?.onBookUploadStarted?.();
+        }
 
         setPhase({ kind: 'uploading', progress: 0 });
         task = file.createUploadTask(created.upload.uploadUrl, {
@@ -205,6 +248,7 @@ export function useNoteUpload(spaceId: string, onAccepted: (document: DocumentDt
       } catch (error) {
         const info = readApiError(error);
         if (info.code === 'DUPLICATE_DOCUMENT') {
+          keepCachedFileForDuplicateRetry = true;
           const existing = readExistingDuplicate(info.details);
           setPhase({ kind: 'idle' });
           setDuplicate({
@@ -213,7 +257,14 @@ export function useNoteUpload(spaceId: string, onAccepted: (document: DocumentDt
               setDuplicate(null);
               void uploadFile(picked, true);
             },
-            dismiss: () => setDuplicate(null),
+            dismiss: () => {
+              setDuplicate(null);
+              try {
+                file.delete();
+              } catch {
+                // ignore cache cleanup errors
+              }
+            },
           });
           return;
         }
@@ -228,9 +279,16 @@ export function useNoteUpload(spaceId: string, onAccepted: (document: DocumentDt
       } finally {
         taskRef.current = null;
         task?.release();
+        if (!keepCachedFileForDuplicateRetry) {
+          try {
+            file.delete();
+          } catch {
+            // Best-effort cleanup of DocumentPicker cached copy.
+          }
+        }
       }
     },
-    [createUploadUrl, discardDocument, finalize, spaceId],
+    [createUploadUrl, discardDocument, finalize, options, spaceId],
   );
 
   const cancelUpload = useCallback(() => {

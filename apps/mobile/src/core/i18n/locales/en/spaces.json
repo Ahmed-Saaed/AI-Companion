@@ -63,6 +63,11 @@
       "light": "Light",
       "dark": "Dark"
     },
+    "bookAlertsTitle": "Book completion alerts",
+    "bookAlertsDescription": "Notify me when a PDF or EPUB finishes indexing or needs attention.",
+    "notificationsDeniedTitle": "Notifications are turned off",
+    "notificationsDeniedBody": "Enable notifications in your device settings to receive book completion alerts.",
+    "openSettings": "Open settings",
     "securitySection": "Sessions & security",
     "signOut": "Sign out of this device",
     "signOutAll": "Sign out all devices",

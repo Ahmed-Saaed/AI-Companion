@@ -8,7 +8,7 @@
  *    intentional local wipe with no "session expired" banner only after HTTP 200.
  */
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { LogOut, ShieldAlert } from 'lucide-react-native';
@@ -17,11 +17,21 @@ import { baseApi } from '@/core/api/base-api';
 import { authClient } from '@/core/auth/auth-client';
 import { performLocalSessionWipe } from '@/core/auth/session-wipe';
 import { formatNumber, setAppLanguage } from '@/core/i18n';
+import {
+  clearStoredPushToken,
+  readStoredPushToken,
+  requestAndGetExpoPushToken,
+} from '@/core/notifications/book-notifications';
 import { writeThemeMode, type ThemeMode } from '@/core/storage/preferences-store';
 import { useAppDispatch, useAppSelector } from '@/core/store/hooks';
 import { setThemeMode } from '@/core/store/ui-preferences.slice';
 import { useTheme } from '@/core/theme';
-import { useGetMeQuery, useUpdateMeMutation } from '@/features/account/account.api';
+import {
+  useGetMeQuery,
+  useRegisterPushTokenMutation,
+  useUnregisterPushTokenMutation,
+  useUpdateMeMutation,
+} from '@/features/account/account.api';
 import {
   AppHeader,
   AppText,
@@ -49,18 +59,88 @@ export function AccountSettingsScreen() {
 
   const { data: meData, isLoading, isError, refetch } = useGetMeQuery();
   const [updateMe, { isLoading: isSavingName }] = useUpdateMeMutation();
+  const [registerPushToken, { isLoading: isUpdatingPush }] = useRegisterPushTokenMutation();
+  const [unregisterPushToken] = useUnregisterPushTokenMutation();
 
   const [displayName, setDisplayName] = useState('');
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
   const [securityError, setSecurityError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [revokingAll, setRevokingAll] = useState(false);
+  const [alertsEnabled, setAlertsEnabled] = useState(false);
 
   useEffect(() => {
     if (meData) {
       setDisplayName(meData.user.name);
+      setAlertsEnabled(meData.bookNotificationsEnabled);
     }
   }, [meData]);
+
+  const handleToggleBookAlerts = async (nextValue: boolean) => {
+    if (isOffline || isUpdatingPush) {
+      return;
+    }
+
+    if (nextValue) {
+      const result = await requestAndGetExpoPushToken();
+      if (result.status === 'denied') {
+        Alert.alert(t('account.notificationsDeniedTitle'), t('account.notificationsDeniedBody'), [
+          { text: t('actions.cancel'), style: 'cancel' },
+          {
+            text: t('account.openSettings'),
+            onPress: () => {
+              void Linking.openSettings();
+            },
+          },
+        ]);
+        return;
+      }
+      if (result.status !== 'granted') {
+        return;
+      }
+      setAlertsEnabled(true);
+      try {
+        await registerPushToken({
+          expoPushToken: result.token,
+          platform: result.platform,
+          bookNotificationsEnabled: true,
+        }).unwrap();
+      } catch {
+        setAlertsEnabled(meData?.bookNotificationsEnabled ?? false);
+      }
+      return;
+    }
+
+    const storedToken = readStoredPushToken();
+    setAlertsEnabled(false);
+    if (!storedToken) {
+      return;
+    }
+    const platform = Platform.OS === 'ios' ? 'ios' : 'android';
+    try {
+      await registerPushToken({
+        expoPushToken: storedToken,
+        platform,
+        bookNotificationsEnabled: false,
+      }).unwrap();
+    } catch {
+      setAlertsEnabled(meData?.bookNotificationsEnabled ?? true);
+    }
+  };
+
+  const bestEffortUnregisterPushToken = async () => {
+    const storedToken = readStoredPushToken();
+    if (!storedToken) {
+      return;
+    }
+    try {
+      await unregisterPushToken({ expoPushToken: storedToken }).unwrap();
+    } catch {
+      // Best-effort unregister before sign-out; offline sign-out is still covered by sign-in reclaim.
+    } finally {
+      clearStoredPushToken();
+    }
+  };
 
   const handleSaveName = async () => {
     const trimmed = displayName.trim();
@@ -96,6 +176,8 @@ export function AccountSettingsScreen() {
     setSecurityError(null);
     setSigningOut(true);
     try {
+      // Unregister push token BEFORE revoking session so the endpoint is still authenticated.
+      await bestEffortUnregisterPushToken();
       await authClient.signOut();
     } catch {
       // Always complete local wipe even when offline.
@@ -119,6 +201,7 @@ export function AccountSettingsScreen() {
     setSecurityError(null);
     setRevokingAll(true);
     try {
+      await bestEffortUnregisterPushToken();
       const result = await authClient.revokeSessions();
       if (result.error) {
         setSecurityError(t('account.signOutAllOfflineError'));
@@ -335,6 +418,27 @@ export function AccountSettingsScreen() {
                   })}
                 </View>
               </View>
+            </View>
+          </Surface>
+
+          <Surface variant="card" padding="md" radiusToken="lg">
+            <View style={[styles.rowBetween, { gap: spacing.md }]}>
+              <View style={{ flex: 1, gap: spacing.xxs }}>
+                <AppText variant="sectionTitle" color="inkPrimary">
+                  {t('account.bookAlertsTitle')}
+                </AppText>
+                <AppText variant="caption" color="inkSecondary">
+                  {t('account.bookAlertsDescription')}
+                </AppText>
+              </View>
+              <Switch
+                value={alertsEnabled}
+                onValueChange={(value) => void handleToggleBookAlerts(value)}
+                disabled={isOffline || isUpdatingPush}
+                trackColor={{ false: colors.borderHairline, true: colors.accentPrimary }}
+                accessibilityLabel={t('account.bookAlertsTitle')}
+                testID="account-book-alerts-switch"
+              />
             </View>
           </Surface>
 

@@ -17,6 +17,7 @@ export interface CitationChipProps {
   readonly indexLabel: string;
   readonly documentTitle: string;
   readonly pageNumber?: number | null;
+  readonly pageEnd?: number | null;
   readonly onPress: () => void;
   readonly testID?: string;
   readonly style?: StyleProp<ViewStyle>;
@@ -26,6 +27,7 @@ export function CitationChip({
   indexLabel,
   documentTitle,
   pageNumber,
+  pageEnd,
   onPress,
   testID,
   style,
@@ -36,12 +38,25 @@ export function CitationChip({
   const isolatedTitle = isolateBidi(documentTitle);
   const formattedPage =
     typeof pageNumber === 'number' && Number.isFinite(pageNumber) ? formatNumber(pageNumber) : null;
+  const formattedPageEnd =
+    typeof pageEnd === 'number' &&
+    Number.isFinite(pageEnd) &&
+    typeof pageNumber === 'number' &&
+    pageEnd > pageNumber
+      ? formatNumber(pageEnd)
+      : null;
+
+  const pageLabel = formattedPage
+    ? formattedPageEnd
+      ? t('citation.pageRangeShort', { start: formattedPage, end: formattedPageEnd })
+      : t('citation.pageShort', { page: formattedPage })
+    : null;
 
   const accessibilityLabel = formattedPage
     ? t('citation.accessibilityLabel', {
         index: indexLabel,
         title: documentTitle,
-        page: formattedPage,
+        page: formattedPageEnd ? `${formattedPage}–${formattedPageEnd}` : formattedPage,
       })
     : t('citation.accessibilityLabelNoPage', {
         index: indexLabel,
@@ -94,9 +109,9 @@ export function CitationChip({
         >
           {isolatedTitle}
         </AppText>
-        {formattedPage ? (
+        {pageLabel ? (
           <AppText variant="caption" color="inkSecondary" maxFontSizeMultiplier={1.25}>
-            {t('citation.pageShort', { page: formattedPage })}
+            {pageLabel}
           </AppText>
         ) : null}
       </View>

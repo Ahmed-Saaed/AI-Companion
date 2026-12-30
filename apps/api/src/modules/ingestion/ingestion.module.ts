@@ -4,6 +4,7 @@ import { DocumentIngestionService } from './document-ingestion.service.js';
 import { IngestionWorkersService } from './ingestion-workers.service.js';
 import { MarkdownChunkerService } from './markdown-chunker.service.js';
 import { OutboxRelayService } from './outbox-relay.service.js';
+import { PushNotificationProcessor } from './push-notification.processor.js';
 import { QueueRegistry } from './queue.registry.js';
 import { ResourcePurgeService } from './resource-purge.service.js';
 
@@ -14,6 +15,7 @@ import { ResourcePurgeService } from './resource-purge.service.js';
     QueueRegistry,
     DocumentIngestionService,
     ResourcePurgeService,
+    PushNotificationProcessor,
     OutboxRelayService,
     IngestionWorkersService,
   ],
@@ -21,6 +23,7 @@ import { ResourcePurgeService } from './resource-purge.service.js';
     MarkdownChunkerService,
     DocumentIngestionService,
     ResourcePurgeService,
+    PushNotificationProcessor,
     OutboxRelayService,
   ],
 })

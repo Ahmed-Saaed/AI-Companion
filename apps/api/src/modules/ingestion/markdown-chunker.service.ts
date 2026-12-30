@@ -10,6 +10,7 @@
 import { Injectable } from '@nestjs/common';
 import { getEncoding, type Tiktoken } from 'js-tiktoken';
 import { SYSTEM_LIMITS, type NoteUploadFormat } from '@ai-companion/shared';
+import type { ExtractedDocumentSegment } from '../../infrastructure/ports/index.js';
 
 export interface NoteChunk {
   readonly ordinal: number;
@@ -21,6 +22,20 @@ export interface NoteChunk {
   readonly lineStart: number;
   readonly lineEnd: number;
   readonly headingLevel: number | null;
+}
+
+export interface BookChunk {
+  readonly ordinal: number;
+  readonly content: string;
+  readonly tokenCount: number;
+  readonly pageNumber: number | null;
+  readonly pageEnd: number | null;
+  readonly chapterIndex: number | null;
+  readonly chapterTitle: string | null;
+  readonly spineHref: string | null;
+  readonly sectionPath: string | null;
+  readonly charStart: number;
+  readonly charEnd: number;
 }
 
 interface Unit {
@@ -116,6 +131,216 @@ export class MarkdownChunkerService {
     if (newUnitsInCurrent > 0) {
       flush();
     }
+    return chunks;
+  }
+
+  /**
+   * WHY INCREMENTAL BOUNDED-COST BOOK CHUNKING:
+   * An 800-page PDF can produce thousands of paragraphs. Pre-counting token lengths per
+   * atomic paragraph/sentence unit once keeps assembly O(N) instead of re-encoding growing
+   * slices on every unit, while respecting chapter boundaries (never crossing chapterIndex),
+   * allowing PDF chunks to span pages within a chapter (recording pageNumber = start page
+   * and pageEnd = end page), and maintaining 0-based global charStart/charEnd offsets.
+   */
+  chunkBookSegments(
+    segments: readonly ExtractedDocumentSegment[],
+    options: ChunkerOptions = {},
+  ): BookChunk[] {
+    const target = options.targetTokens ?? SYSTEM_LIMITS.chunkTargetTokens;
+    const overlap = options.overlapTokens ?? SYSTEM_LIMITS.chunkOverlapTokens;
+    const hardCap = options.hardCapTokens ?? SYSTEM_LIMITS.chunkHardCapTokens;
+
+    interface BookUnit {
+      readonly text: string;
+      readonly tokens: number;
+      readonly pageNumber: number | null;
+      readonly chapterIndex: number | null;
+      readonly chapterTitle: string | null;
+      readonly spineHref: string | null;
+      readonly sectionPath: string | null;
+      readonly charStart: number;
+      readonly charEnd: number;
+    }
+
+    const atomicUnits: BookUnit[] = [];
+
+    const pushOversizedText = (
+      base: Omit<BookUnit, 'text' | 'tokens' | 'charStart' | 'charEnd'>,
+      rawText: string,
+      baseCharStart: number,
+    ): void => {
+      const trimmed = rawText.trim();
+      if (trimmed.length === 0) {
+        return;
+      }
+      const leadingOffset = rawText.indexOf(trimmed);
+      const start = baseCharStart + (leadingOffset >= 0 ? leadingOffset : 0);
+      const end = start + trimmed.length;
+      const tokens = this.countTokens(trimmed);
+      if (tokens <= hardCap) {
+        atomicUnits.push({ ...base, text: trimmed, tokens, charStart: start, charEnd: end });
+        return;
+      }
+
+      // Split by sentences first, then newlines, then binary-search hard token windows.
+      const strategies: RegExp[] = [/(?<=[.!?؟۔])\s+/g, /\n/g];
+      for (const regex of strategies) {
+        const parts = this.partsFromRegex(trimmed, regex);
+        if (parts.length > 1) {
+          for (const part of parts) {
+            const sub = trimmed.slice(part.start, part.end);
+            pushOversizedText(base, sub, start + part.start);
+          }
+          return;
+        }
+      }
+
+      let cursor = 0;
+      while (cursor < trimmed.length) {
+        let lo = cursor + 1;
+        let hi = trimmed.length;
+        while (lo < hi) {
+          const mid = Math.ceil((lo + hi) / 2);
+          if (this.countTokens(trimmed.slice(cursor, mid)) <= hardCap) {
+            lo = mid;
+          } else {
+            hi = mid - 1;
+          }
+        }
+        let cut = lo;
+        const code = trimmed.charCodeAt(cut - 1);
+        if (code >= 0xd800 && code <= 0xdbff && cut < trimmed.length) {
+          cut -= 1;
+        }
+        const piece = trimmed.slice(cursor, cut);
+        atomicUnits.push({
+          ...base,
+          text: piece,
+          tokens: this.countTokens(piece),
+          charStart: start + cursor,
+          charEnd: start + cut,
+        });
+        cursor = cut;
+      }
+    };
+
+    for (const seg of segments) {
+      if (seg.text.trim().length === 0) {
+        continue;
+      }
+      const paraParts = this.partsFromRegex(seg.text, /\n{2,}/g);
+      const base = {
+        pageNumber: seg.pageNumber,
+        chapterIndex: seg.chapterIndex,
+        chapterTitle: seg.chapterTitle,
+        spineHref: seg.spineHref,
+        sectionPath: seg.sectionPath,
+      };
+      if (paraParts.length === 0) {
+        pushOversizedText(base, seg.text, seg.charStart);
+      } else {
+        for (const part of paraParts) {
+          pushOversizedText(base, seg.text.slice(part.start, part.end), seg.charStart + part.start);
+        }
+      }
+    }
+
+    const chunks: BookChunk[] = [];
+    let current: BookUnit[] = [];
+    let currentTokens = 0;
+    let newUnitsInCurrent = 0;
+
+    const flush = (): void => {
+      const first = current[0];
+      const last = current[current.length - 1];
+      if (!first || !last) {
+        current = [];
+        currentTokens = 0;
+        return;
+      }
+      const content = current.map((u) => u.text).join('\n\n');
+      if (content.trim().length === 0) {
+        current = [];
+        currentTokens = 0;
+        return;
+      }
+      const pageNumber = first.pageNumber;
+      const lastPage = last.pageNumber;
+      const pageEnd =
+        pageNumber !== null && lastPage !== null && lastPage >= pageNumber ? lastPage : pageNumber;
+
+      chunks.push({
+        ordinal: chunks.length,
+        content,
+        tokenCount: this.countTokens(content),
+        pageNumber,
+        pageEnd,
+        chapterIndex: first.chapterIndex,
+        chapterTitle: first.chapterTitle,
+        spineHref: first.spineHref,
+        sectionPath: first.sectionPath,
+        charStart: first.charStart,
+        charEnd: last.charEnd,
+      });
+    };
+
+    const pickBookOverlap = (
+      previous: readonly BookUnit[],
+    ): { units: BookUnit[]; tokens: number } => {
+      if (overlap <= 0) {
+        return { units: [], tokens: 0 };
+      }
+      const picked: BookUnit[] = [];
+      let total = 0;
+      for (let i = previous.length - 1; i >= 1; i -= 1) {
+        const unit = previous[i];
+        if (!unit) {
+          break;
+        }
+        if (total + unit.tokens > overlap) {
+          break;
+        }
+        picked.unshift(unit);
+        total += unit.tokens;
+      }
+      return { units: picked, tokens: total };
+    };
+
+    for (const unit of atomicUnits) {
+      const prev = current[current.length - 1];
+      const chapterBoundary = prev !== undefined && prev.chapterIndex !== unit.chapterIndex;
+      const separatorOverhead = current.length > 0 ? 1 : 0;
+
+      if (
+        current.length > 0 &&
+        (chapterBoundary || currentTokens + unit.tokens + separatorOverhead > target)
+      ) {
+        flush();
+        if (chapterBoundary) {
+          current = [];
+          currentTokens = 0;
+        } else {
+          const carried = pickBookOverlap(current);
+          if (carried.units.length > 0 && carried.tokens + unit.tokens + 1 <= hardCap) {
+            current = [...carried.units];
+            currentTokens = carried.tokens;
+          } else {
+            current = [];
+            currentTokens = 0;
+          }
+        }
+        newUnitsInCurrent = 0;
+      }
+
+      current.push(unit);
+      currentTokens += unit.tokens + (current.length > 1 ? 1 : 0);
+      newUnitsInCurrent += 1;
+    }
+
+    if (newUnitsInCurrent > 0) {
+      flush();
+    }
+
     return chunks;
   }
 

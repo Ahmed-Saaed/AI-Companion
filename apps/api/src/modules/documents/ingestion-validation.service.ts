@@ -29,6 +29,19 @@ export type NoteValidationResult =
       >;
     };
 
+export type BookHeaderValidationResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly failureCode: Extract<
+        TerminalIngestionFailureCode,
+        'FILE_TOO_LARGE' | 'EMPTY_DOCUMENT' | 'INVALID_FILE_SIGNATURE'
+      >;
+    };
+
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const; // %PDF-
+const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04] as const; // PK\x03\x04
+
 function hasPrefix(bytes: Uint8Array, signature: readonly number[]): boolean {
   if (bytes.byteLength < signature.length) {
     return false;
@@ -136,5 +149,35 @@ export class IngestionValidationService {
   async validateNoteFile(tempFilePath: string, maxBytes: number): Promise<NoteValidationResult> {
     const buffer = await readFile(tempFilePath);
     return this.validateNoteBytes(buffer, maxBytes);
+  }
+
+  /**
+   * Precedence-ordered header validation for digital PDF and EPUB uploads during finalize:
+   *   FILE_TOO_LARGE -> EMPTY_DOCUMENT -> INVALID_FILE_SIGNATURE (%PDF- or PK\x03\x04).
+   * Full PDF/EPUB structural and security parsing happens asynchronously in worker_threads.
+   */
+  validateBookHeader(
+    format: 'pdf' | 'epub',
+    byteLength: number,
+    headerBytes: Uint8Array,
+    maxBytes: number,
+  ): BookHeaderValidationResult {
+    if (byteLength > maxBytes) {
+      return { ok: false, failureCode: 'FILE_TOO_LARGE' };
+    }
+
+    if (byteLength === 0) {
+      return { ok: false, failureCode: 'EMPTY_DOCUMENT' };
+    }
+
+    if (format === 'pdf' && !hasPrefix(headerBytes, PDF_MAGIC)) {
+      return { ok: false, failureCode: 'INVALID_FILE_SIGNATURE' };
+    }
+
+    if (format === 'epub' && !hasPrefix(headerBytes, ZIP_MAGIC)) {
+      return { ok: false, failureCode: 'INVALID_FILE_SIGNATURE' };
+    }
+
+    return { ok: true };
   }
 }

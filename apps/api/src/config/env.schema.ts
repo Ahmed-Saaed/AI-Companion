@@ -63,6 +63,11 @@ export const apiEnvSchema = z
     OPENAI_API_KEY: z.string().optional(),
     GEMINI_API_KEY: z.string().min(1).optional(),
     RESEND_API_KEY: z.string().min(1).optional(),
+    EXPO_ACCESS_TOKEN: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => (v && v.length > 0 ? v : undefined)),
     EMAIL_FROM_ADDRESS: z.string().min(3).default('AI Companion <no-reply@aicompanion.local>'),
     MOBILE_DEEP_LINK_SCHEME: z.string().min(1).default('ai-companion'),
   })

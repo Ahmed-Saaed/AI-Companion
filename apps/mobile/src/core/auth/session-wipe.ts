@@ -15,7 +15,9 @@ import {
   resetAuthClientState,
   type AuthNoticeKey,
 } from '@/core/store/auth.slice';
+import { resetChatStreamState } from '@/core/store/chat-stream.slice';
 import { resetSpacesUiState } from '@/core/store/spaces-ui.slice';
+import { clearAllChatDrafts } from '@/features/chat/chat-draft';
 import { clearAllQuickNoteDrafts } from '@/features/documents/quick-note-draft';
 import { clearBetterAuthSecureStore, type SecureStoreAdapter } from './secure-store-adapter';
 
@@ -30,9 +32,11 @@ export async function performLocalSessionWipe(deps: SessionWipeDeps): Promise<vo
   try {
     await clearBetterAuthSecureStore(deps.storage);
   } finally {
-    // Unsent quick notes are private text: they must not outlive the session.
+    // Unsent quick notes and chat drafts are private text: they must not outlive the session.
     clearAllQuickNoteDrafts();
+    clearAllChatDrafts();
     deps.dispatch(deps.resetApiStateAction());
+    deps.dispatch(resetChatStreamState());
     deps.dispatch(resetSpacesUiState());
     deps.dispatch(resetAuthClientState({ noticeKey: deps.noticeKey ?? null }));
   }

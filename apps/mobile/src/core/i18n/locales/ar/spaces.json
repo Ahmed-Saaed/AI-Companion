@@ -63,6 +63,11 @@
       "light": "فاتح",
       "dark": "داكن"
     },
+    "bookAlertsTitle": "تنبيهات اكتمال الكتب",
+    "bookAlertsDescription": "أشعرني عند انتهاء فهرسة كتاب PDF أو EPUB أو عند تعذّر معالجته.",
+    "notificationsDeniedTitle": "الإشعارات معطّلة",
+    "notificationsDeniedBody": "فعّل الإشعارات من إعدادات جهازك لتلقي تنبيهات اكتمال الكتب.",
+    "openSettings": "فتح الإعدادات",
     "securitySection": "الجلسات والأمان",
     "signOut": "تسجيل الخروج من هذا الجهاز",
     "signOutAll": "تسجيل الخروج من جميع الأجهزة",

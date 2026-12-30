@@ -12,6 +12,7 @@ import type { ApiEnv } from '../../config/env.schema.js';
 
 export const INGEST_QUEUE_NAME = 'document-ingest';
 export const PURGE_QUEUE_NAME = 'resource-hard-purge';
+export const NOTIFICATION_QUEUE_NAME = 'notification-push';
 
 @Injectable()
 export class QueueRegistry implements OnApplicationShutdown {
@@ -20,6 +21,7 @@ export class QueueRegistry implements OnApplicationShutdown {
   private readonly connections: Redis[] = [];
   private ingest: Queue | null = null;
   private purge: Queue | null = null;
+  private notification: Queue | null = null;
 
   constructor(config: ConfigService<ApiEnv, true>) {
     this.redisUrl = config.get('REDIS_URL', { infer: true });
@@ -65,8 +67,22 @@ export class QueueRegistry implements OnApplicationShutdown {
     return this.purge;
   }
 
+  notificationQueue(): Queue | null {
+    if (!this.enabled) {
+      return null;
+    }
+    this.notification ??= new Queue(NOTIFICATION_QUEUE_NAME, {
+      connection: this.createBullConnection(),
+    });
+    return this.notification;
+  }
+
   async onApplicationShutdown(): Promise<void> {
-    await Promise.allSettled([this.ingest?.close(), this.purge?.close()]);
+    await Promise.allSettled([
+      this.ingest?.close(),
+      this.purge?.close(),
+      this.notification?.close(),
+    ]);
     await Promise.allSettled(this.connections.map((c) => c.quit()));
   }
 }

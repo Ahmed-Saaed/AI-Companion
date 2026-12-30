@@ -1,0 +1,57 @@
+{
+  "tabs": {
+    "notes": "Notes",
+    "chat": "Chat"
+  },
+  "header": {
+    "title": "Grounded Chat",
+    "newChat": "New chat",
+    "backA11y": "Go back to spaces"
+  },
+  "empty": {
+    "noIndexedTitle": "No indexed notes yet",
+    "noIndexedDescription": "Add and index at least one note in this space before asking grounded questions.",
+    "goToNotes": "Add notes",
+    "readyTitle": "Ask your notes anything",
+    "readyDescription": "Every answer is grounded strictly in your indexed notes with tappable source citations."
+  },
+  "archivedNotice": "This space is archived. You can read past conversations, but sending new messages is disabled.",
+  "offlineBanner": "You are offline. Reconnect to continue streaming answers.",
+  "composer": {
+    "placeholder": "Ask a question about your notes...",
+    "sendA11y": "Send question",
+    "stop": "Stop",
+    "stopA11y": "Stop generating"
+  },
+  "status": {
+    "connecting": "Searching your notes...",
+    "streaming": "Generating grounded answer...",
+    "reconnecting": "Reconnecting to stream ({{attempt}}/3)...",
+    "cancelling": "Stopping...",
+    "cancelled": "Generation stopped.",
+    "insufficientEvidence": "Not enough evidence in this space",
+    "retry": "Retry"
+  },
+  "errors": {
+    "PROVIDER_UNAVAILABLE": "The AI provider is temporarily unavailable. Please try again.",
+    "GENERATION_TIMEOUT": "The answer timed out. You can retry your question.",
+    "RATE_LIMITED": "Too many requests. Wait a moment and try again.",
+    "BYOK_KEY_REQUIRED": "Add an OpenAI or Gemini API key to chat in free BYOK mode.",
+    "INVALID_API_KEY": "Your API key was rejected by the provider.",
+    "CONTENT_FILTERED": "The provider blocked this response due to safety filters.",
+    "EMBEDDING_MODEL_MISMATCH": "This space's embedding model needs to be updated.",
+    "QUOTA_EXHAUSTED": "Your AI quota has been exhausted.",
+    "INTERNAL_ERROR": "Something went wrong while generating an answer.",
+    "DOCUMENT_NOT_READY": "Your notes are still indexing. Try again once they finish.",
+    "CONCURRENCY_LIMIT_REACHED": "Wait for your current answer to finish before starting another."
+  },
+  "citation": {
+    "inspectorTitle": "Source Passage [{{rank}}]",
+    "sectionLabel": "Section",
+    "pageLabel": "Page {{page}}",
+    "pageRangeLabel": "Pages {{start}} to {{end}}",
+    "openNote": "Open full source",
+    "closeA11y": "Close citation inspector",
+    "chipA11y": "Inspect source citation {{rank}} from {{title}}"
+  }
+}

@@ -37,13 +37,15 @@ export interface UiPreferencesSnapshot {
 export interface KvStoreAdapter {
   getItemSync(key: string): string | null;
   setItemSync(key: string, value: string): void;
+  removeItemSync?(key: string): void;
+  getAllKeysSync?(): string[];
 }
 
 export interface LocaleAdapter {
   getDeviceLanguageCode(): string | null;
 }
 
-function getDefaultKvStoreAdapter(): KvStoreAdapter {
+export function getDefaultKvStoreAdapter(): KvStoreAdapter {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const kvStore = require('expo-sqlite/kv-store') as {
@@ -61,7 +63,25 @@ function getDefaultKvStoreAdapter(): KvStoreAdapter {
   return {
     getItemSync: () => null,
     setItemSync: () => {},
+    removeItemSync: () => {},
+    getAllKeysSync: () => [],
   };
+}
+
+export function clearKvPrefixSync(
+  prefix: string,
+  kvAdapter: KvStoreAdapter = getDefaultKvStoreAdapter(),
+): void {
+  try {
+    const keys = kvAdapter.getAllKeysSync?.() ?? [];
+    for (const key of keys) {
+      if (key.startsWith(prefix)) {
+        kvAdapter.removeItemSync?.(key);
+      }
+    }
+  } catch {
+    // Non-fatal outside native runtime.
+  }
 }
 
 function getDefaultLocaleAdapter(): LocaleAdapter {

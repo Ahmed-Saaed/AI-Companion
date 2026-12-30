@@ -14,17 +14,22 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import type { Redis } from 'ioredis';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { validateApiEnv } from './config/env.schema.js';
+import { AiProvidersModule } from './infrastructure/ai/ai-providers.module.js';
 import { DatabaseModule } from './infrastructure/database/database.module.js';
 import { EmailModule } from './infrastructure/email/email.module.js';
+import { NotificationModule } from './infrastructure/notifications/notification.module.js';
 import { OutboxModule } from './infrastructure/outbox/outbox.module.js';
 import { REDIS_CLIENT, RedisModule } from './infrastructure/redis/redis.module.js';
+import { RetrievalModule } from './infrastructure/retrieval/retrieval.module.js';
 import { StorageModule } from './infrastructure/storage/storage.module.js';
+import { StreamBufferModule } from './infrastructure/streaming/stream-buffer.module.js';
 import { AuthGuard } from './modules/auth/auth.guard.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import {
   RedisOrMemoryThrottlerStorage,
   UserAwareThrottlerGuard,
 } from './modules/auth/user-throttler.js';
+import { ChatModule } from './modules/chat/chat.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { SpacesModule } from './modules/spaces/spaces.module.js';
@@ -41,6 +46,10 @@ import { UsersModule } from './modules/users/users.module.js';
     StorageModule,
     OutboxModule,
     EmailModule,
+    NotificationModule,
+    AiProvidersModule,
+    RetrievalModule,
+    StreamBufferModule,
     ThrottlerModule.forRootAsync({
       inject: [{ token: REDIS_CLIENT, optional: true }],
       useFactory: (redis: Redis | null) => ({
@@ -59,6 +68,7 @@ import { UsersModule } from './modules/users/users.module.js';
     UsersModule,
     SpacesModule,
     DocumentsModule,
+    ChatModule,
   ],
   providers: [
     {
