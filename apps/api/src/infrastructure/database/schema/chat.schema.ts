@@ -10,6 +10,7 @@
  */
 import { desc, sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   foreignKey,
   index,
@@ -20,6 +21,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { documentChunks, documents } from './documents.schema.js';
@@ -32,6 +34,10 @@ export const conversations = pgTable(
     knowledgeSpaceId: uuid('knowledge_space_id').notNull(),
     ownerUserId: text('owner_user_id').notNull(),
     title: text('title').notNull(),
+    // WHY title_is_auto:
+    // Distinguishes user-supplied titles from the default 'New chat' placeholder so the
+    // first user message overwrites only auto-generated titles once (code-point safe 80 chars).
+    titleIsAuto: boolean('title_is_auto').notNull().default(true),
     archivedAt: timestamp('archived_at', { withTimezone: true }),
     deletingAt: timestamp('deleting_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -67,6 +73,14 @@ export const messages = pgTable(
     inputTokens: integer('input_tokens'),
     outputTokens: integer('output_tokens'),
     latencyMs: integer('latency_ms'),
+    failureCode: text('failure_code'),
+    promptVersion: text('prompt_version'),
+    groundingStatus: text('grounding_status'),
+    clientRequestId: uuid('client_request_id'),
+    // WHY reply_to_message_id:
+    // Explicitly pairs each assistant reply with its originating user message so failed or
+    // cancelled turns are cleanly excluded when assembling prior conversation history.
+    replyToMessageId: uuid('reply_to_message_id'),
     completedAt: timestamp('completed_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -76,10 +90,23 @@ export const messages = pgTable(
       foreignColumns: [conversations.id, conversations.ownerUserId],
       name: 'messages_conversation_owner_fk',
     }).onDelete('cascade'),
+    foreignKey({
+      columns: [table.replyToMessageId, table.ownerUserId],
+      foreignColumns: [table.id, table.ownerUserId],
+      name: 'messages_reply_to_owner_fk',
+    }).onDelete('set null'),
     check('messages_role_chk', sql`${table.role} IN ('user', 'assistant')`),
     check(
       'messages_status_chk',
       sql`${table.status} IN ('pending', 'streaming', 'completed', 'failed', 'cancelled')`,
+    ),
+    check(
+      'messages_failure_code_chk',
+      sql`${table.failureCode} IS NULL OR ${table.failureCode} IN ('PROVIDER_UNAVAILABLE', 'GENERATION_TIMEOUT', 'RATE_LIMITED', 'INTERNAL_ERROR', 'BYOK_KEY_REQUIRED', 'INVALID_API_KEY', 'CONTENT_FILTERED', 'EMBEDDING_MODEL_MISMATCH', 'QUOTA_EXHAUSTED')`,
+    ),
+    check(
+      'messages_grounding_status_chk',
+      sql`${table.groundingStatus} IS NULL OR ${table.groundingStatus} IN ('grounded', 'insufficient_evidence')`,
     ),
     check(
       'messages_input_tokens_chk',
@@ -91,6 +118,12 @@ export const messages = pgTable(
     ),
     check('messages_latency_ms_chk', sql`${table.latencyMs} IS NULL OR ${table.latencyMs} >= 0`),
     unique('messages_id_owner_uq').on(table.id, table.ownerUserId),
+    uniqueIndex('messages_owner_client_request_uidx')
+      .on(table.ownerUserId, table.clientRequestId)
+      .where(sql`${table.clientRequestId} IS NOT NULL`),
+    uniqueIndex('messages_reply_to_uidx')
+      .on(table.replyToMessageId)
+      .where(sql`${table.replyToMessageId} IS NOT NULL`),
     index('messages_conversation_created_id_idx').on(
       table.conversationId,
       desc(table.createdAt),

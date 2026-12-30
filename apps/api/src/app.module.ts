@@ -9,11 +9,26 @@
  */
 import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { APP_FILTER, APP_PIPE } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { ThrottlerModule } from '@nestjs/throttler';
+import type { Redis } from 'ioredis';
 import { ApiExceptionFilter } from './common/filters/api-exception.filter.js';
 import { validateApiEnv } from './config/env.schema.js';
 import { DatabaseModule } from './infrastructure/database/database.module.js';
+import { EmailModule } from './infrastructure/email/email.module.js';
+import { OutboxModule } from './infrastructure/outbox/outbox.module.js';
+import { REDIS_CLIENT, RedisModule } from './infrastructure/redis/redis.module.js';
+import { StorageModule } from './infrastructure/storage/storage.module.js';
+import { AuthGuard } from './modules/auth/auth.guard.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import {
+  RedisOrMemoryThrottlerStorage,
+  UserAwareThrottlerGuard,
+} from './modules/auth/user-throttler.js';
+import { DocumentsModule } from './modules/documents/documents.module.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { SpacesModule } from './modules/spaces/spaces.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
   imports: [
@@ -22,7 +37,28 @@ import { HealthModule } from './modules/health/health.module.js';
       validate: validateApiEnv,
     }),
     DatabaseModule,
+    RedisModule,
+    StorageModule,
+    OutboxModule,
+    EmailModule,
+    ThrottlerModule.forRootAsync({
+      inject: [{ token: REDIS_CLIENT, optional: true }],
+      useFactory: (redis: Redis | null) => ({
+        throttlers: [
+          {
+            name: 'default',
+            ttl: 60_000,
+            limit: 120,
+          },
+        ],
+        storage: new RedisOrMemoryThrottlerStorage(redis),
+      }),
+    }),
+    AuthModule,
     HealthModule,
+    UsersModule,
+    SpacesModule,
+    DocumentsModule,
   ],
   providers: [
     {
@@ -32,6 +68,16 @@ import { HealthModule } from './modules/health/health.module.js';
     {
       provide: APP_FILTER,
       useClass: ApiExceptionFilter,
+    },
+    // AuthGuard MUST register before UserAwareThrottlerGuard so authenticated requests
+    // are rejected or verified first and throttled per userId rather than only IP.
+    {
+      provide: APP_GUARD,
+      useClass: AuthGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: UserAwareThrottlerGuard,
     },
   ],
 })

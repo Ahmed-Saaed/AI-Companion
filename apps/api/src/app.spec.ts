@@ -172,4 +172,27 @@ describe('AI Companion NestJS 12 Fastify modular monolith scaffold', () => {
     expect(presigned.method).toBe('PUT');
     expect(presigned.uploadUrl).toContain('10.0.2.2:9000');
   });
+
+  it('returns HTTP 503 SERVICE_UNAVAILABLE on /api/auth/*, /v1/me, and /v1/spaces in ADAPTER_MODE=stub (Spec 0004 AC-4)', async () => {
+    const authRes = await app.inject({
+      method: 'GET',
+      url: '/api/auth/get-session',
+    });
+    expect(authRes.statusCode).toBe(503);
+    expect(apiErrorEnvelopeSchema.parse(authRes.json()).code).toBe('SERVICE_UNAVAILABLE');
+
+    const meRes = await app.inject({
+      method: 'GET',
+      url: '/v1/me',
+    });
+    expect(meRes.statusCode).toBe(503);
+    expect(apiErrorEnvelopeSchema.parse(meRes.json()).code).toBe('SERVICE_UNAVAILABLE');
+
+    const spacesRes = await app.inject({
+      method: 'GET',
+      url: '/v1/spaces',
+    });
+    expect(spacesRes.statusCode).toBe(503);
+    expect(apiErrorEnvelopeSchema.parse(spacesRes.json()).code).toBe('SERVICE_UNAVAILABLE');
+  });
 });

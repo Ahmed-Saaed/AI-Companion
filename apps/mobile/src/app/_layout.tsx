@@ -1,24 +1,29 @@
 /**
- * WHY THIS EXACT ROOT PROVIDER NESTING AND SYNCHRONOUS BOOT HYDRATION:
+ * WHY THIS EXACT ROOT PROVIDER NESTING, SYNCHRONOUS COOKIE BOOTSTRAP, AND AUTH GATE:
  * 1. `SplashScreen.preventAutoHideAsync()` holds the native splash until bundled editorial
- *    fonts load (or the 3000ms safety timeout fires) so text never flashes unstyled (AC-2, AC-4).
- * 2. `readUiPreferences()` runs synchronously at module boot to hydrate Redux and `i18next`
- *    before the first render, eliminating light/dark and EN/AR startup flicker (AC-2).
- * 3. `GestureHandlerRootView` -> `SafeAreaProvider` -> `KeyboardProvider` -> Redux `Provider`
- *    -> `ThemeProvider` -> `<Stack headerShown: false>` satisfies native gesture, safe-area,
- *    keyboard-controller, and live RTL mirroring requirements (AC-3, AC-7).
+ *    fonts load (or the 3000ms safety timeout fires) so text never flashes unstyled.
+ * 2. `readUiPreferences()` and `getAuthSessionCookie()` run synchronously at module boot
+ *    so Redux, i18next, and the initial (auth) vs (app) route render with zero flicker.
+ * 3. `AuthSessionGate` calls `authClient.getSession()` on launch and foreground reconnect
+ *    to refresh Better Auth's 24-hour sliding expiration in expo-secure-store, and exempts
+ *    `/(auth)/reset-password` from redirecting signed-in users so deep links always open.
  */
 import React, { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
-import { Stack } from 'expo-router';
+import { AppState, StyleSheet } from 'react-native';
+import { Stack, usePathname, useRouter, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { Provider } from 'react-redux';
+import { baseApi } from '@/core/api/base-api';
+import { authClient, getAuthSessionCookie } from '@/core/auth/auth-client';
+import { performLocalSessionWipe } from '@/core/auth/session-wipe';
 import { initI18n } from '@/core/i18n';
 import { readUiPreferences } from '@/core/storage/preferences-store';
+import { setAuthStatus } from '@/core/store/auth.slice';
+import { useAppDispatch, useAppSelector } from '@/core/store/hooks';
 import { store } from '@/core/store/store';
 import { hydrateUiPreferences } from '@/core/store/ui-preferences.slice';
 import { EDITORIAL_FONTS, FONT_LOAD_TIMEOUT_MS, ThemeProvider } from '@/core/theme';
@@ -27,10 +32,86 @@ void SplashScreen.preventAutoHideAsync().catch(() => {
   // Ignore if splash screen was already hidden or unavailable on web.
 });
 
-// Synchronously hydrate saved UI preferences before first React render (AC-2).
+// Synchronously hydrate saved UI preferences and opaque cookie presence before first render.
 const initialPreferences = readUiPreferences();
 store.dispatch(hydrateUiPreferences(initialPreferences));
+store.dispatch(
+  setAuthStatus(getAuthSessionCookie().length > 0 ? 'authenticated' : 'unauthenticated'),
+);
 initI18n(initialPreferences.language);
+
+function AuthSessionGate() {
+  const router = useRouter();
+  const segments = useSegments();
+  const pathname = usePathname();
+  const dispatch = useAppDispatch();
+  const authStatus = useAppSelector((state) => state.auth.status);
+
+  useEffect(() => {
+    let active = true;
+
+    const revalidateSession = async () => {
+      if (getAuthSessionCookie().length === 0) {
+        if (active) {
+          dispatch(setAuthStatus('unauthenticated'));
+        }
+        return;
+      }
+
+      try {
+        const result = await authClient.getSession();
+        if (!active) {
+          return;
+        }
+        if (result.data?.session) {
+          dispatch(setAuthStatus('authenticated'));
+        } else if (!result.error || result.error.status === 401) {
+          await performLocalSessionWipe({
+            dispatch,
+            resetApiStateAction: () => baseApi.util.resetApiState(),
+            noticeKey: 'sessionExpired',
+          });
+        }
+      } catch {
+        // Keep cached authenticated state offline so cached spaces remain readable.
+      }
+    };
+
+    void revalidateSession();
+
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void revalidateSession();
+      }
+    });
+
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [dispatch]);
+
+  useEffect(() => {
+    if (authStatus === 'bootstrapping') {
+      return;
+    }
+
+    const topSegment = segments[0];
+    const inAuthGroup = topSegment === '(auth)';
+    const isResetPasswordRoute = pathname.includes('reset-password');
+
+    if (authStatus === 'unauthenticated' && !inAuthGroup) {
+      router.replace('/(auth)/sign-in');
+      return;
+    }
+
+    if (authStatus === 'authenticated' && inAuthGroup && !isResetPasswordRoute) {
+      router.replace('/(app)');
+    }
+  }, [authStatus, pathname, router, segments]);
+
+  return null;
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(EDITORIAL_FONTS);
@@ -70,6 +151,7 @@ export default function RootLayout() {
         <KeyboardProvider>
           <Provider store={store}>
             <ThemeProvider fontsLoaded={fontsLoaded && !fontError}>
+              <AuthSessionGate />
               <Stack
                 screenOptions={{
                   headerShown: false,

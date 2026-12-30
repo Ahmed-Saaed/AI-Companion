@@ -102,4 +102,56 @@ describe('ApiExceptionFilter error normalization and redaction boundary', () => 
     expect(body.message).not.toContain('super_secret_pw');
     expect(body.requestId.length).toBeGreaterThan(10);
   });
+
+  it('preserves structured details on HttpException envelopes and drops non-object details (Spec 0005 AC-3)', () => {
+    // covers: Spec 0005 AC-1, AC-3
+    const filter = new ApiExceptionFilter();
+    const { host, status, send } = createHttpHostMock('req_dup_1');
+
+    filter.catch(
+      new HttpException(
+        {
+          code: 'DUPLICATE_DOCUMENT',
+          message: 'Duplicate note',
+          details: {
+            existingDocument: {
+              id: '01950000-0000-7000-8000-000000000001',
+              originalFilename: 'notes.md',
+              status: 'indexed',
+              createdAt: '2026-12-30T00:00:00.000Z',
+            },
+          },
+        },
+        HttpStatus.CONFLICT,
+      ),
+      host,
+    );
+
+    expect(status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+    const body = apiErrorEnvelopeSchema.parse(send.mock.calls[0]?.[0]);
+    expect(body.code).toBe('DUPLICATE_DOCUMENT');
+    expect(body.details).toEqual({
+      existingDocument: {
+        id: '01950000-0000-7000-8000-000000000001',
+        originalFilename: 'notes.md',
+        status: 'indexed',
+        createdAt: '2026-12-30T00:00:00.000Z',
+      },
+    });
+
+    const nonObject = createHttpHostMock('req_arr_1');
+    filter.catch(
+      new HttpException(
+        {
+          code: 'UPLOAD_INVALID',
+          message: 'Invalid upload',
+          details: ['not-a-record'],
+        },
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      ),
+      nonObject.host,
+    );
+    const stripped = apiErrorEnvelopeSchema.parse(nonObject.send.mock.calls[0]?.[0]);
+    expect(stripped.details).toBeUndefined();
+  });
 });

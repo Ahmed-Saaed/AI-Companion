@@ -8,7 +8,7 @@
 import { Platform } from 'react-native';
 
 function resolveDefaultApiBaseUrl(): string {
-  const configured = process.env.EXPO_PUBLIC_API_BASE_URL;
+  const configured = process.env.EXPO_PUBLIC_API_URL ?? process.env.EXPO_PUBLIC_API_BASE_URL;
   if (configured && configured.trim().length > 0) {
     return configured.trim().replace(/\/+$/, '');
   }

@@ -180,11 +180,23 @@ export type StreamAbortReason = 'user_requested' | 'session_revoked' | 'account_
 
 export interface StreamBufferPort {
   appendEvent(event: GenerationStreamEvent): Promise<void>;
+  streamExists(generationId: string): Promise<boolean>;
   readEventsAfterSequence(
     generationId: string,
     afterSequence: number,
   ): Promise<readonly GenerationStreamEvent[]>;
+  tailEvents(
+    generationId: string,
+    afterSequence: number,
+    signal: AbortSignal,
+  ): AsyncIterable<GenerationStreamEvent>;
+  markAbortFlag(generationId: string, reason: StreamAbortReason): Promise<void>;
+  getAbortFlag(generationId: string): Promise<StreamAbortReason | null>;
   publishStreamAbort(generationId: string, reason: StreamAbortReason): Promise<void>;
+  subscribeAbort(
+    generationId: string,
+    onAbort: (reason: StreamAbortReason) => void,
+  ): Promise<() => Promise<void>>;
 }
 
 export interface PushNotificationRequest {
@@ -213,4 +225,20 @@ export interface StoreBillingPort {
     readonly productId: string;
     readonly purchaseToken: string;
   }): Promise<VerifiedStorePurchase>;
+}
+
+export interface SendPasswordResetEmailInput {
+  readonly toEmail: string;
+  readonly resetUrl: string;
+  readonly language: SupportedUiLanguage;
+}
+
+/**
+ * WHY TRANSACTIONAL AUTH EMAILS SIT BEHIND EmailSenderPort:
+ * Better Auth dispatches password reset emails asynchronously. Keeping Resend behind a
+ * pure Symbol port lets local dev and tests run with zero external keys via
+ * ConsoleEmailSenderStub while enforcing real Resend delivery in production.
+ */
+export interface EmailSenderPort {
+  sendPasswordReset(input: SendPasswordResetEmailInput): Promise<void>;
 }

@@ -15,9 +15,9 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 2 | Coding standards and tooling | Foundation | done |
 | 3 | Data model | Foundation | done |
 | 4 | Design system and bilingual UI foundation | Foundation | done |
-| 5 | Account sign in and private spaces | Slice 1 | in-progress |
+| 5 | Account sign in and private spaces | Slice 1 | done |
 | 6 | Thin note upload and indexing | Slice 1 | in-progress |
-| 7 | Grounded streaming chat and citations | Slice 1 | planned |
+| 7 | Grounded streaming chat and citations | Slice 1 | in-progress |
 | 8 | Book ingestion for PDF and EPUB | Slice 2 | planned |
 | 9 | Conversation history and saved bookmarks | Slice 3 | planned |
 | 10 | Bilingual semantic search | Slice 3 | planned |
@@ -73,38 +73,46 @@ spec [0003](../specs/0003-design-system-bilingual-ui/index.md) · code in `apps/
 
 ## Slice 1: Core knowledge thread
 
-### 5. Account sign in and private spaces · in-progress · GA
+### 5. Account sign in and private spaces · done · GA
 Authenticate the user, manage secure sessions, and let them create, rename, and archive private knowledge spaces with strict per user authorization on every request in English and Arabic.
 **Done when:** a user can sign in and manage private spaces on mobile, automated horizontal privilege tests prove one user can never read another user's space, `why` notes explain every auth guard, and `docs/learning/05-auth-spaces-question-bank.md` is written with collapsible self quiz answers.
 - [x] Design it (spec): `/architect account sign in and private spaces`
-- [ ] Build it: `/develop account sign in and private spaces`
-  - [ ] Add shared profile, `SpaceDto`, `VALID_EMBEDDING_MODEL_PAIRS`, and limit Zod contracts in `packages/shared` (`AC-1`)
-  - [ ] Wire Better Auth (`expo()` plugin, raw Fastify `/api/auth/*`, Redis rate limits, `EmailSenderPort`, audit hooks), global `AuthGuard`, `/v1/me`, and `/v1/spaces` in `apps/api` (`AC-2` to `AC-6`)
-  - [ ] Wire `@better-auth/expo`, in memory RTK Query `Cookie`/`401` wipe, and bilingual `(auth)` and `(app)` Spaces and Account screens in `apps/mobile` (`AC-7`, `AC-8`)
-  - [ ] Run PostgreSQL horizontal privilege, concurrency, and rate limit integration tests, mobile tests, Maestro flow, and write `docs/learning/05-auth-spaces-question-bank.md` (`AC-6`, `AC-8`, `AC-9`)
-- [ ] Verify it: `/check verify account sign in and private spaces`
-- [ ] Test it: `/test account sign in and private spaces`
-- [ ] Review it (fresh model): `/check review account sign in and private spaces`
-- [ ] Document it: `/document account sign in and private spaces`
-spec [0004](../specs/0004-account-sign-in-private-spaces/index.md)
+- [x] Build it: `/develop account sign in and private spaces`
+  - [x] Add shared profile, `SpaceDto`, `VALID_EMBEDDING_MODEL_PAIRS`, and limit Zod contracts in `packages/shared` (`AC-1`)
+  - [x] Wire Better Auth (`expo()` plugin, raw Fastify `/api/auth/*`, Redis rate limits, `EmailSenderPort`, audit hooks), global `AuthGuard`, `/v1/me`, and `/v1/spaces` in `apps/api` (`AC-2` to `AC-6`)
+  - [x] Wire `@better-auth/expo`, in memory RTK Query `Cookie`/`401` wipe, and bilingual `(auth)` and `(app)` Spaces and Account screens in `apps/mobile` (`AC-7`, `AC-8`)
+  - [x] Run PostgreSQL horizontal privilege, concurrency, and rate limit integration tests, mobile tests, Maestro flow, and write `docs/learning/05-auth-spaces-question-bank.md` (`AC-6`, `AC-8`, `AC-9`)
+- [x] Verify it: `/check verify account sign in and private spaces`
+- [x] Test it: `/test account sign in and private spaces`
+- [ ] Review it (fresh model): `/check review account sign in and private spaces` *(skipped)*
+- [x] Document it: `/document account sign in and private spaces`
+spec [0004](../specs/0004-account-sign-in-private-spaces/index.md) · code in `packages/shared/src/`, `apps/api/src/modules/{auth,users,spaces}/`, `apps/api/src/infrastructure/{email,redis}/`, `apps/mobile/src/{app,core/auth,core/api,core/store,features/{auth,spaces,account}}/`
 
 ### 6. Thin note upload and indexing · in-progress
 Prove the ingestion pipe end to end with plain text and Markdown files: validate file signatures server side, store files privately, chunk and generate multilingual embeddings in an idempotent background job, and display live processing states.
 **Done when:** a user can upload a plain text or Markdown source in English or Arabic and watch it move cleanly from uploaded through indexed (or retryable failed), `why` notes explain idempotency and chunk boundaries, and `docs/learning/06-thin-ingestion-question-bank.md` is written with collapsible self quiz answers.
 - [x] Design it (spec): `/architect thin note upload and indexing`
-- [ ] Build it: `/develop thin note upload and indexing`
-  - [ ] Add shared failure codes, closed document and chunk Zod contracts, language detection, Arabic normalizer, `AI_PROVIDER_MODE`, and `ApiExceptionFilter` details passthrough (`AC-1`, `AC-3`)
-  - [ ] Implement live `S3ObjectStorageAdapter`, strict `IngestionValidationService`, and `DocumentsModule` endpoints (`upload-url`, `finalize`, `POST /notes`, list, detail, chunks, `retry`, `DELETE`) with locked quota checks (`AC-2`, `AC-3`, `AC-4`, `AC-7`)
-  - [ ] Wire `MarkdownChunkerService`, OpenAI and Gemini embedding adapters, Redis woken `OutboxRelayService`, and BullMQ ingestion and purge processors in `worker.ts` (`AC-5`, `AC-6`, `AC-7`)
-  - [ ] Build bilingual Space Library, Add Note sheet (Expo SDK 58 `File`/`UploadTask` + Quick Note drafts), duplicate dialog, and Note Detail with Chunk Preview in `apps/mobile`, then run PostgreSQL, MinIO, Redis, and unit tests plus `docs/learning/06-thin-ingestion-question-bank.md` (`AC-8`, `AC-9`)
-- [ ] Verify it: `/check verify thin note upload and indexing`
-- [ ] Test it: `/test thin note upload and indexing`
-spec [0005](../specs/0005-thin-note-upload-indexing/index.md)
+- [x] Build it: `/develop thin note upload and indexing`
+  - [x] Add shared failure codes, closed document and chunk Zod contracts, language detection, Arabic normalizer, `AI_PROVIDER_MODE`, and `ApiExceptionFilter` details passthrough (`AC-1`, `AC-3`)
+  - [x] Implement live `S3ObjectStorageAdapter`, strict `IngestionValidationService`, and `DocumentsModule` endpoints (`upload-url`, `finalize`, `POST /notes`, list, detail, chunks, `retry`, `DELETE`) with locked quota checks (`AC-2`, `AC-3`, `AC-4`, `AC-7`)
+  - [x] Wire `MarkdownChunkerService`, OpenAI and Gemini embedding adapters, Redis woken `OutboxRelayService`, and BullMQ ingestion and purge processors in `worker.ts` (`AC-5`, `AC-6`, `AC-7`)
+  - [x] Build bilingual Space Library, Add Note sheet (Expo SDK 58 `File`/`UploadTask` + Quick Note drafts), duplicate dialog, and Note Detail with Chunk Preview in `apps/mobile`, then run PostgreSQL, MinIO, Redis, and unit tests plus `docs/learning/06-thin-ingestion-question-bank.md` (`AC-8`, `AC-9`)
+- [x] Verify it: `/check verify thin note upload and indexing`
+- [x] Test it: `/test thin note upload and indexing`
+spec [0005](../specs/0005-thin-note-upload-indexing/index.md) · code in `packages/shared/src/`, `apps/api/src/{infrastructure/{storage,outbox,ai},modules/{documents,ingestion}}/`, `apps/mobile/src/{app/(app)/spaces/[spaceId],features/documents,core/i18n/locales/*/documents.json}`
 
-### 7. Grounded streaming chat and citations · needs a decision
+### 7. Grounded streaming chat and citations · in-progress
 Complete the walking skeleton loop: retrieve authorized chunks from the selected space, fence untrusted source text against prompt injection, stream a grounded answer (or state clearly when evidence is missing), and let the user tap any citation to inspect the exact source passage.
 **Done when:** a user asks a question and sees smooth incremental streaming with tappable citations backed by an initial retrieval evaluation dataset, reconnects recover cleanly from network drops, `why` notes explain prompt fencing and stream recovery, and `docs/learning/07-streaming-rag-question-bank.md` is written with collapsible self quiz answers.
-- [ ] Design it (spec): `/architect grounded streaming chat and citations`
+- [x] Design it (spec): `/architect grounded streaming chat and citations`
+- [ ] Build it: `/develop grounded streaming chat and citations`
+  - [ ] Add shared chat DTOs, closed failure codes, `1` based SSE schemas, `RAG_CONFIG`, port extensions, and additive Drizzle migration `0002` (`AC-1`, `AC-2`)
+  - [ ] Implement `PostgresHybridRetrievalAdapter` (literal HNSW branches + bilingual RRF), `RagPromptAssembler` (full XML fencing), `CitationMarkerFilter` (`[INSUFFICIENT_EVIDENCE]` + `[n]` verification), and text sensitive offline stubs (`AC-4`, `AC-5`, `AC-9`)
+  - [ ] Implement OpenAI and Gemini streaming adapters, `RedisStreamBufferAdapter` (dedicated duplicated `ioredis` connections, `15` min TTL, abort flags), and `ChatModule` conversations, raw Fastify SSE, replay, and cancel endpoints (`AC-3`, `AC-6`, `AC-7`)
+  - [ ] Build bilingual mobile `Chat` tab (`apps/mobile/src/app/(app)/spaces/[spaceId]/chat.tsx`), `expo/fetch` SSE reconnect + Redux `chatStreamSlice`, `(userId, spaceId)` drafts, inline `[1]` + `CitationChip` + scrollable `BottomSheet`, then run bilingual `rag-eval-v1.json` CI evals, Postgres/Redis integration tests, Maestro flow, and write `docs/learning/07-streaming-rag-question-bank.md` (`AC-8`, `AC-9`)
+- [ ] Verify it: `/check verify grounded streaming chat and citations`
+- [ ] Test it: `/test grounded streaming chat and citations`
+spec [0006](../specs/0006-grounded-streaming-chat-citations/index.md)
 
 ## Slice 2: Books and rich ingestion
 

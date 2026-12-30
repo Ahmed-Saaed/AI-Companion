@@ -67,16 +67,42 @@ describe('validateApiEnv startup configuration boundary', () => {
     const parsed = validateApiEnv({
       NODE_ENV: 'production',
       ADAPTER_MODE: 'live',
+      AI_PROVIDER_MODE: 'live',
       PORT: '8080',
       BETTER_AUTH_SECRET: 'prod_better_auth_secret_with_strong_32_plus_length',
       BETTER_AUTH_URL: 'https://api.aicompanion.example.com',
       BYOK_MASTER_KEY_VERSION: 'v2',
       BYOK_MASTER_KEY_CURRENT: currentKey,
       BYOK_MASTER_KEY_PREVIOUS: previousKey,
+      RESEND_API_KEY: 're_live_example_key',
+      EMAIL_FROM_ADDRESS: 'AI Companion <no-reply@aicompanion.example.com>',
     });
 
     expect(parsed.NODE_ENV).toBe('production');
     expect(parsed.ADAPTER_MODE).toBe('live');
     expect(parsed.BYOK_MASTER_KEY_VERSION).toBe('v2');
+    expect(parsed.MOBILE_DEEP_LINK_SCHEME).toBe('ai-companion');
+
+    expect(() =>
+      validateApiEnv({
+        NODE_ENV: 'production',
+        ADAPTER_MODE: 'live',
+        AI_PROVIDER_MODE: 'stub',
+      }),
+    ).toThrow(/AI_PROVIDER_MODE/);
+  });
+
+  it('rejects production startup if RESEND_API_KEY is missing or EMAIL_FROM_ADDRESS uses .local', () => {
+    const currentKey = randomBytes(32).toString('base64');
+
+    expect(() =>
+      validateApiEnv({
+        NODE_ENV: 'production',
+        ADAPTER_MODE: 'live',
+        BETTER_AUTH_SECRET: 'prod_better_auth_secret_with_strong_32_plus_length',
+        BETTER_AUTH_URL: 'https://api.aicompanion.example.com',
+        BYOK_MASTER_KEY_CURRENT: currentKey,
+      }),
+    ).toThrow(/RESEND_API_KEY/);
   });
 });

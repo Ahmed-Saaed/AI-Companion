@@ -15,6 +15,7 @@ export const OUTBOX_JOB_PORT = Symbol.for('ai-companion.port.OutboxJobPort');
 export const STREAM_BUFFER_PORT = Symbol.for('ai-companion.port.StreamBufferPort');
 export const NOTIFICATION_PORT = Symbol.for('ai-companion.port.NotificationPort');
 export const STORE_BILLING_PORT = Symbol.for('ai-companion.port.StoreBillingPort');
+export const EMAIL_SENDER_PORT = Symbol.for('ai-companion.port.EmailSenderPort');
 
 export const ALL_VENDOR_PORT_TOKENS = [
   LLM_PROVIDER_PORT,

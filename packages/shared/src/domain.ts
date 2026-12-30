@@ -64,6 +64,32 @@ export const EMBEDDING_VECTOR_DIMENSIONS = 1536 as const;
 export const EMBEDDING_MODELS = ['text-embedding-3-small', 'gemini-embedding-001'] as const;
 export type EmbeddingModelId = (typeof EMBEDDING_MODELS)[number];
 
+/**
+ * WHY EXPLICIT PROVIDER/MODEL PAIRS:
+ * Both PostgreSQL CHECK constraints and Zod request validation must enforce the exact
+ * same supported provider-to-embedding-model mapping so a space can never be created
+ * with an impossible combination like ('openai', 'gemini-embedding-001').
+ */
+export const VALID_EMBEDDING_MODEL_PAIRS = [
+  { provider: 'openai', model: 'text-embedding-3-small' },
+  { provider: 'google-gemini', model: 'gemini-embedding-001' },
+] as const satisfies ReadonlyArray<{
+  readonly provider: AiProviderId;
+  readonly model: EmbeddingModelId;
+}>;
+
+export function isValidEmbeddingModelPair(
+  provider: AiProviderId,
+  model: EmbeddingModelId,
+): boolean {
+  return VALID_EMBEDDING_MODEL_PAIRS.some(
+    (pair) => pair.provider === provider && pair.model === model,
+  );
+}
+
+export const SPACE_REINDEX_STATUSES = ['idle', 'reindexing', 'failed'] as const;
+export type SpaceReindexStatus = (typeof SPACE_REINDEX_STATUSES)[number];
+
 export const ACCOUNT_QUOTA_MODES = ['managed', 'byok'] as const;
 export type AccountQuotaMode = (typeof ACCOUNT_QUOTA_MODES)[number];
 
@@ -76,8 +102,174 @@ export type RetrievalLanguageHint = (typeof RETRIEVAL_LANGUAGE_HINTS)[number];
 export const SUPPORTED_SOURCE_FORMATS = ['txt', 'md', 'pdf', 'epub'] as const;
 export type SupportedSourceFormat = (typeof SUPPORTED_SOURCE_FORMATS)[number];
 
+export const NOTE_UPLOAD_FORMATS = ['txt', 'md'] as const;
+export type NoteUploadFormat = (typeof NOTE_UPLOAD_FORMATS)[number];
+
+export const DOCUMENT_LANGUAGES = ['en', 'ar', 'mixed'] as const;
+export type DocumentLanguage = (typeof DOCUMENT_LANGUAGES)[number];
+
+export const INGESTION_JOB_STATUSES = [
+  'queued',
+  'running',
+  'completed',
+  'failed',
+  'cancelled',
+] as const;
+export type IngestionJobStatus = (typeof INGESTION_JOB_STATUSES)[number];
+
+export const ACTIVE_DOCUMENT_INGESTION_STATES = [
+  'uploaded',
+  'queued',
+  'extracting',
+  'chunking',
+  'embedding',
+] as const satisfies readonly DocumentIngestionState[];
+
+/**
+ * WHY RETRYABLE vs TERMINAL INGESTION FAILURE CODES ARE SPLIT HERE:
+ * BullMQ retries transient provider/network failures automatically and mobile shows a
+ * Retry button only for retryable codes. Terminal failures (malformed signature, invalid
+ * UTF-8, missing BYOK key, empty document) throw UnrecoverableError immediately so workers
+ * never burn retries on deterministic bad inputs.
+ */
+export const RETRYABLE_INGESTION_FAILURE_CODES = [
+  'EMBEDDING_PROVIDER_RATE_LIMITED',
+  'EMBEDDING_PROVIDER_TIMEOUT',
+  'EMBEDDING_PROVIDER_UNAVAILABLE',
+  'STORAGE_READ_FAILED',
+  'INTERNAL_ERROR',
+] as const;
+
+export type RetryableIngestionFailureCode = (typeof RETRYABLE_INGESTION_FAILURE_CODES)[number];
+
+export const TERMINAL_INGESTION_FAILURE_CODES = [
+  'INVALID_FILE_SIGNATURE',
+  'INVALID_UTF8_ENCODING',
+  'EMPTY_DOCUMENT',
+  'FILE_TOO_LARGE',
+  'STORAGE_QUOTA_EXCEEDED',
+  'UPLOAD_EXPIRED',
+  'API_KEY_REQUIRED',
+  'API_KEY_INVALID',
+  'EMBEDDING_QUOTA_EXHAUSTED',
+  'EMBEDDING_CONTENT_FILTERED',
+  'SPACE_DELETING',
+] as const;
+
+export type TerminalIngestionFailureCode = (typeof TERMINAL_INGESTION_FAILURE_CODES)[number];
+
+export const INGESTION_FAILURE_CODES = [
+  ...RETRYABLE_INGESTION_FAILURE_CODES,
+  ...TERMINAL_INGESTION_FAILURE_CODES,
+] as const;
+
+export type IngestionFailureCode = (typeof INGESTION_FAILURE_CODES)[number];
+
+export function isRetryableIngestionFailureCode(
+  code: string | null | undefined,
+): code is RetryableIngestionFailureCode {
+  return (
+    typeof code === 'string' &&
+    (RETRYABLE_INGESTION_FAILURE_CODES as readonly string[]).includes(code)
+  );
+}
+
+/**
+ * WHY CHAT FAILURE CODES ARE SPLIT INTO RETRYABLE AND TERMINAL SETS:
+ * Mobile renders a Retry button on failed assistant messages only when failureCode is
+ * retryable (transient provider outages, timeouts, rate limits). Terminal failures such as
+ * missing/invalid BYOK keys, content filters, or quota exhaustion require user action first.
+ */
+export const RETRYABLE_CHAT_FAILURE_CODES = [
+  'PROVIDER_UNAVAILABLE',
+  'GENERATION_TIMEOUT',
+  'RATE_LIMITED',
+  'INTERNAL_ERROR',
+] as const;
+
+export type RetryableChatFailureCode = (typeof RETRYABLE_CHAT_FAILURE_CODES)[number];
+
+export const TERMINAL_CHAT_FAILURE_CODES = [
+  'BYOK_KEY_REQUIRED',
+  'INVALID_API_KEY',
+  'CONTENT_FILTERED',
+  'EMBEDDING_MODEL_MISMATCH',
+  'QUOTA_EXHAUSTED',
+] as const;
+
+export type TerminalChatFailureCode = (typeof TERMINAL_CHAT_FAILURE_CODES)[number];
+
+export const CHAT_FAILURE_CODES = [
+  ...RETRYABLE_CHAT_FAILURE_CODES,
+  ...TERMINAL_CHAT_FAILURE_CODES,
+] as const;
+
+export type ChatFailureCode = (typeof CHAT_FAILURE_CODES)[number];
+
+export function isRetryableChatFailureCode(
+  code: string | null | undefined,
+): code is RetryableChatFailureCode {
+  return (
+    typeof code === 'string' && (RETRYABLE_CHAT_FAILURE_CODES as readonly string[]).includes(code)
+  );
+}
+
+export const GROUNDING_STATUSES = ['grounded', 'insufficient_evidence'] as const;
+export type GroundingStatus = (typeof GROUNDING_STATUSES)[number];
+
+export const MESSAGE_ROLES = ['user', 'assistant'] as const;
+export type MessageRole = (typeof MESSAGE_ROLES)[number];
+
+export const MESSAGE_STATUSES = [
+  'pending',
+  'streaming',
+  'completed',
+  'failed',
+  'cancelled',
+] as const;
+export type MessageStatus = (typeof MESSAGE_STATUSES)[number];
+
+/**
+ * WHY CENTRALIZED RAG_CONFIG CONSTANTS:
+ * Retrieval depth, RRF constant, context token budget, similarity floor, stream TTLs,
+ * and rate limits are shared invariants across backend orchestration, tests, and mobile UI
+ * validation (such as maxQuestionChars and maxConversationTitleChars).
+ */
+export const RAG_CONFIG = {
+  maxQuestionChars: 2000,
+  maxConversationTitleChars: 80,
+  maxHistoryTurns: 6,
+  maxHistoryTokens: 1500,
+  maxDocumentIdsFilter: 50,
+  semanticTopK: 20,
+  lexicalTopK: 20,
+  rrfK: 60,
+  maxContextChunks: 8,
+  maxContextTokens: 4000,
+  minCosineSimilarityFloor: 0.25,
+  maxOutputTokens: 1024,
+  retrievalTimeoutMs: 15000,
+  generationTimeoutMs: 60000,
+  staleStreamReaperSeconds: 120,
+  streamReplayTtlSeconds: 900,
+  streamKeepaliveMs: 15000,
+  maxConcurrentStreamsPerUser: 2,
+  chatRateLimitPerMinute: 20,
+  activePromptVersion: 'rag-chat-v1',
+} as const;
+
 export const SYSTEM_LIMITS = {
   maxFileBytes: 50 * 1024 * 1024,
+  maxTextNoteBytes: 5_242_880,
+  maxQuickNoteBytes: 102_400,
+  maxNoteFilenameLength: 160,
+  maxQuickNoteTitleLength: 120,
+  maxActiveDocumentsPerUser: 5,
+  chunkTargetTokens: 500,
+  chunkOverlapTokens: 60,
+  chunkHardCapTokens: 700,
+  embeddingBatchSize: 64,
+  presignedUploadExpiresSeconds: 900,
   maxBookPages: 800,
   freeByokStorageCapBytes: 50 * 1024 * 1024,
   paidStarterStorageCapBytes: 1024 * 1024 * 1024,
@@ -85,4 +277,10 @@ export const SYSTEM_LIMITS = {
   parserWorkerMaxHeapMb: 256,
   parserMaxConcurrentThreadsPerWorker: 2,
   deletionHardPurgeSlaHours: 24,
+  maxActiveSpacesPerUser: 20,
+  maxSpaceNameLength: 80,
+  maxSpaceDescriptionLength: 300,
+  maxUserNameLength: 80,
+  minPasswordLength: 8,
+  maxPasswordLength: 128,
 } as const;

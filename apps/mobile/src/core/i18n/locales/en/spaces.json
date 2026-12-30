@@ -1,0 +1,71 @@
+{
+  "title": "Private Spaces",
+  "subtitle": "{{active}} of {{max}} active spaces",
+  "accountButtonA11y": "Open account and privacy settings",
+  "filters": {
+    "active": "Active",
+    "archived": "Archived"
+  },
+  "actions": {
+    "newSpace": "New space",
+    "rename": "Rename space",
+    "archive": "Archive space",
+    "restore": "Restore space",
+    "loadMore": "Load more spaces",
+    "moreOptionsA11y": "More actions for {{name}}",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "create": "Create space"
+  },
+  "badges": {
+    "selected": "Active space",
+    "archived": "Archived"
+  },
+  "empty": {
+    "activeTitle": "Start your first private space",
+    "activeDescription": "Group books, research notes, and study topics into separate spaces so answers stay focused.",
+    "archivedTitle": "No archived spaces",
+    "archivedDescription": "Spaces you archive appear here and can be restored anytime."
+  },
+  "limitReached": "You have reached the 20 active space limit. Archive an unused space to create a new one.",
+  "offlineBanner": "You are offline. Cached spaces remain readable while edits wait for a connection.",
+  "sheet": {
+    "createTitle": "New private space",
+    "renameTitle": "Rename space",
+    "actionsTitle": "Space options",
+    "nameLabel": "Space name",
+    "namePlaceholder": "Philosophy & History",
+    "descriptionLabel": "Description (optional)",
+    "descriptionPlaceholder": "What books or notes belong here?",
+    "nameRequired": "Enter a space name (1 to 80 characters).",
+    "limitError": "Active space limit reached (20). Archive another space first.",
+    "genericError": "Could not save space. Please try again."
+  },
+  "account": {
+    "title": "Account & Privacy",
+    "profileSection": "Profile",
+    "nameLabel": "Display name",
+    "emailLabel": "Email address",
+    "quotaModeLabel": "AI access mode",
+    "quotaModes": {
+      "byok": "Free BYOK",
+      "managed": "Managed starter"
+    },
+    "saveName": "Save name",
+    "savedNotice": "Profile updated.",
+    "storageSection": "Private storage",
+    "storageUsage": "{{used}} MB of {{limit}} MB used",
+    "preferencesSection": "Language & appearance",
+    "languageLabel": "App language",
+    "themeLabel": "Theme",
+    "themes": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "securitySection": "Sessions & security",
+    "signOut": "Sign out of this device",
+    "signOutAll": "Sign out all devices",
+    "signOutAllOfflineError": "Connect to the internet to revoke sessions on other devices."
+  }
+}

@@ -9,7 +9,11 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { validateApiEnv } from './config/env.schema.js';
 import { DatabaseModule } from './infrastructure/database/database.module.js';
-import { InfrastructureStubsModule } from './infrastructure/stubs/infrastructure-stubs.module.js';
+import { AiProvidersModule } from './infrastructure/ai/ai-providers.module.js';
+import { OutboxModule } from './infrastructure/outbox/outbox.module.js';
+import { RedisModule } from './infrastructure/redis/redis.module.js';
+import { StorageModule } from './infrastructure/storage/storage.module.js';
+import { IngestionModule } from './modules/ingestion/ingestion.module.js';
 
 @Module({
   imports: [
@@ -18,7 +22,11 @@ import { InfrastructureStubsModule } from './infrastructure/stubs/infrastructure
       validate: validateApiEnv,
     }),
     DatabaseModule,
-    InfrastructureStubsModule,
+    RedisModule,
+    StorageModule,
+    OutboxModule,
+    AiProvidersModule,
+    IngestionModule,
   ],
 })
 export class WorkerModule {}

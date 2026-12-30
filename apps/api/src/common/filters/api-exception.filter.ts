@@ -27,8 +27,12 @@ function mapStatusToErrorCode(status: number): ApiErrorCode {
       return 'UNAUTHORIZED';
     case HttpStatus.FORBIDDEN:
       return 'FORBIDDEN';
+    case HttpStatus.CONFLICT:
+      return 'CONFLICT';
     case HttpStatus.TOO_MANY_REQUESTS:
       return 'RATE_LIMITED';
+    case HttpStatus.SERVICE_UNAVAILABLE:
+      return 'SERVICE_UNAVAILABLE';
     default:
       return 'INTERNAL_ERROR';
   }
@@ -66,10 +70,21 @@ export class ApiExceptionFilter implements ExceptionFilter {
             ? responseRecord['message'].join('; ')
             : exception.message;
 
+      const rawDetails = responseRecord?.['details'];
+      const details =
+        typeof rawDetails === 'object' && rawDetails !== null && !Array.isArray(rawDetails)
+          ? (rawDetails as Record<string, unknown>)
+          : undefined;
+
+      // WHY PRESERVING details ON HttpException ENVELOPES:
+      // Structured 409 DUPLICATE_DOCUMENT (existingDocument) and 422 UPLOAD_INVALID
+      // (failureCode) responses carry typed client-actionable metadata while still
+      // keeping stack traces and internal fields stripped out of the error body.
       const body: ApiErrorEnvelope = {
         code: explicitCode,
         message,
         requestId,
+        ...(details ? { details } : {}),
       };
       void reply.status(status).send(body);
       return;

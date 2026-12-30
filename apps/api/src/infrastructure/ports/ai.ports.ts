@@ -46,12 +46,19 @@ export interface UntrustedEvidencePassage {
   readonly untrustedText: string;
 }
 
+export interface ConversationHistoryMessage {
+  readonly role: 'user' | 'assistant';
+  readonly content: string;
+}
+
 export interface LlmStreamRequest {
   readonly credential: ResolvedAiCredential;
   readonly model: string;
   readonly systemInstruction: string;
   readonly userQuestion: string;
   readonly evidencePassages: readonly UntrustedEvidencePassage[];
+  readonly formattedEvidenceBlock?: string;
+  readonly history?: readonly ConversationHistoryMessage[];
   readonly maxOutputTokens: number;
   readonly signal: AbortSignal;
 }
@@ -62,7 +69,7 @@ export type LlmStreamChunk =
       readonly type: 'finished';
       readonly inputTokens: number;
       readonly outputTokens: number;
-      readonly finishReason: 'stop' | 'length' | 'cancelled';
+      readonly finishReason: 'stop' | 'length' | 'cancelled' | 'content_filter';
     };
 
 export interface StructuredGenerationRequest<TSchema extends z.ZodType> {

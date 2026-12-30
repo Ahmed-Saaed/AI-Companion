@@ -1,6 +1,11 @@
 import React from 'react';
-import { FoundationShellScreen } from '@/features/foundation/foundation-shell-screen';
+import { Redirect } from 'expo-router';
+import { useAppSelector } from '@/core/store/hooks';
 
 export default function IndexRoute() {
-  return <FoundationShellScreen />;
+  const authStatus = useAppSelector((state) => state.auth.status);
+  if (authStatus === 'authenticated') {
+    return <Redirect href="/(app)" />;
+  }
+  return <Redirect href="/(auth)/sign-in" />;
 }

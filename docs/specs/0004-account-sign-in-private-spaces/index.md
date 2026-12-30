@@ -1,7 +1,7 @@
 # 0004. Account sign in and private knowledge spaces with Better Auth
 
 **Date**: 2026-12-29
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 

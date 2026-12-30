@@ -1,7 +1,7 @@
 # 0005. Thin note upload and indexing pipeline
 
 **Date**: 2026-12-29
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

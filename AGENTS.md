@@ -128,5 +128,6 @@ MCP servers: Neon (connected), Cloudflare (connected), Expo (connected)
 ## Context files
 
 - [apps/api/AGENTS.md](apps/api/AGENTS.md): NestJS 12 Fastify API, headless worker, vendor ports, and backend skills
+- [apps/api/src/modules/auth/AGENTS.md](apps/api/src/modules/auth/AGENTS.md): Self hosted Better Auth Fastify mount, global `AuthGuard`, and auth security invariants
 - [apps/mobile/AGENTS.md](apps/mobile/AGENTS.md): Expo SDK 58+ mobile app, Redux Toolkit, bilingual RTL, and Expo CLI workflow
 - [packages/shared/AGENTS.md](packages/shared/AGENTS.md): Shared pure TypeScript domain types and Zod contracts

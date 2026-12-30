@@ -1,0 +1,65 @@
+appId: com.aicompanion.app
+---
+# Feature 5 (Spec 0004): Bilingual Auth & Private Spaces E2E Smoke Flow
+- launchApp:
+    clearState: true
+
+# 1. Verify Sign In screen loads and test live bilingual RTL toggle
+- assertVisible:
+    id: 'sign-in-screen'
+- tapOn:
+    id: 'auth-language-toggle'
+- tapOn:
+    id: 'auth-language-toggle'
+
+# 2. Navigate to Sign Up and create a fresh reader account
+- tapOn:
+    id: 'go-to-sign-up-button'
+- assertVisible:
+    id: 'sign-up-screen'
+- tapOn:
+    id: 'sign-up-name-input'
+- inputText: 'Amina Reader'
+- tapOn:
+    id: 'sign-up-email-input'
+- inputText: 'amina.smoke@example.com'
+- tapOn:
+    id: 'sign-up-password-input'
+- inputText: 'SecurePass123!'
+- tapOn:
+    id: 'sign-up-submit-button'
+
+# 3. Verify Spaces Library opens and create a new private space
+- extendedWaitUntil:
+    visible:
+      id: 'spaces-library-screen'
+    timeout: 10000
+- tapOn:
+    id: 'new-space-button'
+- assertVisible:
+    id: 'space-editor-sheet'
+- tapOn:
+    id: 'space-name-input'
+- inputText: 'Philosophy Notes'
+- tapOn:
+    id: 'space-description-input'
+- inputText: 'Stoicism and classical reading'
+- tapOn:
+    id: 'space-editor-submit-button'
+- assertVisible: 'Philosophy Notes'
+
+# 4. Open Account Settings and Sign Out cleanly
+- tapOn:
+    id: 'open-account-button'
+- assertVisible:
+    id: 'account-settings-screen'
+- scrollUntilVisible:
+    element:
+      id: 'account-sign-out-button'
+    direction: DOWN
+- tapOn:
+    id: 'account-sign-out-button'
+- extendedWaitUntil:
+    visible:
+      id: 'sign-in-screen'
+    timeout: 10000

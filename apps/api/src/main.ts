@@ -5,6 +5,8 @@ import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
 import { AppModule } from './app.module.js';
 import type { ApiEnv } from './config/env.schema.js';
+import { registerBetterAuthFastifyScope } from './modules/auth/auth-fastify.mount.js';
+import { BetterAuthService } from './modules/auth/better-auth.service.js';
 
 export async function createApiApplication(): Promise<NestFastifyApplication> {
   const fastifyAdapter = new FastifyAdapter({
@@ -46,6 +48,9 @@ export async function createApiApplication(): Promise<NestFastifyApplication> {
   app.setGlobalPrefix('v1', {
     exclude: ['health', 'ready'],
   });
+
+  const betterAuthService = app.get(BetterAuthService);
+  registerBetterAuthFastifyScope(app.getHttpAdapter().getInstance(), betterAuthService, config);
 
   app.enableShutdownHooks();
 

@@ -10,16 +10,15 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EMBEDDING_VECTOR_DIMENSIONS, type GenerationStreamEvent } from '@ai-companion/shared';
 import type { ApiEnv } from '../../config/env.schema.js';
+import { OutboxModule } from '../outbox/outbox.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 import {
-  ALL_VENDOR_PORT_TOKENS,
   AesGcmEnvelopeKeyring,
   CREDENTIAL_VAULT_PORT,
   DOCUMENT_PARSER_PORT,
   EMBEDDING_PROVIDER_PORT,
   LLM_PROVIDER_PORT,
   NOTIFICATION_PORT,
-  OBJECT_STORAGE_PORT,
-  OUTBOX_JOB_PORT,
   STORE_BILLING_PORT,
   STREAM_BUFFER_PORT,
   VECTOR_RETRIEVAL_PORT,
@@ -29,8 +28,6 @@ import {
   type EmbeddingProviderPort,
   type LlmProviderPort,
   type NotificationPort,
-  type ObjectStoragePort,
-  type OutboxJobPort,
   type StoreBillingPort,
   type StreamBufferPort,
   type VectorRetrievalPort,
@@ -72,27 +69,6 @@ const stubVectorRetrievalAdapter: VectorRetrievalPort = {
   },
 };
 
-const stubObjectStorageAdapter: ObjectStoragePort = {
-  async createPresignedUpload(request) {
-    return {
-      uploadUrl: `http://10.0.2.2:9000/ai-companion-private/${encodeURIComponent(request.objectKey)}`,
-      method: 'PUT',
-      requiredHeaders: { 'content-type': request.contentType },
-      expiresAtIso: new Date(Date.now() + request.expiresInSeconds * 1000).toISOString(),
-    };
-  },
-  async inspectUploadedObjectHeader() {
-    return {
-      exists: false,
-      byteLength: 0,
-      contentType: null,
-      headerBytes: new Uint8Array(),
-    };
-  },
-  async downloadObjectToTempFile() {},
-  async deleteObject() {},
-};
-
 const stubDocumentParserAdapter: DocumentParserPort = {
   async parseFromTempFile() {
     return {
@@ -126,13 +102,6 @@ function createStubCredentialVault(config: ConfigService<ApiEnv, true>): Credent
     },
   };
 }
-
-const stubOutboxAdapter: OutboxJobPort = {
-  async stageInOutbox(request) {
-    return { outboxId: `stub_outbox_${request.deduplicationJobId}` };
-  },
-  async triggerImmediateRelaySweep() {},
-};
 
 function createInMemoryStreamBuffer(): StreamBufferPort {
   const eventsByGeneration = new Map<string, GenerationStreamEvent[]>();
@@ -168,22 +137,32 @@ const stubStoreBillingAdapter: StoreBillingPort = {
 };
 
 @Module({
+  imports: [StorageModule, OutboxModule],
   providers: [
     { provide: LLM_PROVIDER_PORT, useValue: stubLlmAdapter },
     { provide: EMBEDDING_PROVIDER_PORT, useValue: stubEmbeddingAdapter },
     { provide: VECTOR_RETRIEVAL_PORT, useValue: stubVectorRetrievalAdapter },
-    { provide: OBJECT_STORAGE_PORT, useValue: stubObjectStorageAdapter },
     { provide: DOCUMENT_PARSER_PORT, useValue: stubDocumentParserAdapter },
     {
       provide: CREDENTIAL_VAULT_PORT,
       inject: [ConfigService],
       useFactory: createStubCredentialVault,
     },
-    { provide: OUTBOX_JOB_PORT, useValue: stubOutboxAdapter },
     { provide: STREAM_BUFFER_PORT, useFactory: createInMemoryStreamBuffer },
     { provide: NOTIFICATION_PORT, useValue: stubNotificationAdapter },
     { provide: STORE_BILLING_PORT, useValue: stubStoreBillingAdapter },
   ],
-  exports: [...ALL_VENDOR_PORT_TOKENS],
+  exports: [
+    StorageModule,
+    OutboxModule,
+    LLM_PROVIDER_PORT,
+    EMBEDDING_PROVIDER_PORT,
+    VECTOR_RETRIEVAL_PORT,
+    DOCUMENT_PARSER_PORT,
+    CREDENTIAL_VAULT_PORT,
+    STREAM_BUFFER_PORT,
+    NOTIFICATION_PORT,
+    STORE_BILLING_PORT,
+  ],
 })
 export class InfrastructureStubsModule {}

@@ -17,6 +17,9 @@ This workspace is the NestJS 12 backend modular monolith on Fastify (`@ai-compan
 | `src/infrastructure/stubs/infrastructure-stubs.module.ts` | Deterministic offline stub bindings for local dev and CI without external API keys |
 | `src/common/filters/api-exception.filter.ts` | Standard typed JSON error envelope mapper |
 | `src/modules/health/health.controller.ts` | `@nestjs/terminus` `/health` and `/ready` probes |
+| `src/modules/auth/AGENTS.md` | Better Auth Fastify mount, global `AuthGuard`, and auth security invariants |
+| `src/modules/spaces/spaces.service.ts` | Per user private spaces CRUD, `FOR UPDATE` 20 space cap, and `404` non enumeration |
+| `src/infrastructure/email/email.module.ts` | `EmailSenderPort` selecting Resend in production/live or `ConsoleEmailSenderStub` in dev/test |
 
 ## Commands
 
@@ -67,5 +70,6 @@ pnpm --filter @ai-companion/api start:worker:dev
 ## Related specs
 
 - [Spec 0001: Stack and architecture](../../docs/specs/0001-stack-and-architecture/index.md)
+- [Spec 0004: Account sign in and private spaces](../../docs/specs/0004-account-sign-in-private-spaces/index.md)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

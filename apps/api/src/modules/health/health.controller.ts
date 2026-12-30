@@ -7,6 +7,7 @@
  */
 import { Controller, Get, HttpStatus, Inject, Res } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { SkipThrottle } from '@nestjs/throttler';
 import type { HealthResponse, ReadinessResponse } from '@ai-companion/shared';
 import type { FastifyReply } from 'fastify';
 import { Public } from '../../common/decorators/public.decorator.js';
@@ -35,6 +36,7 @@ import {
   type VectorRetrievalPort,
 } from '../../infrastructure/ports/index.js';
 
+@SkipThrottle()
 @Controller()
 export class HealthController {
   // Note: ConfigService is a runtime class import (never `import type`) so NestJS 12

@@ -8,12 +8,15 @@
  * 3. DocumentParserPort accepts a temporary disk file path (never a 50 MB RAM Buffer) and
  *    streams segments incrementally so isolated worker_threads stay under their 256 MB cap.
  */
-import type {
-  AiProviderId,
-  EmbeddingModelId,
-  RetrievalLanguageHint,
-  SupportedSourceFormat,
+import {
+  normalizeArabicSearchText,
+  type AiProviderId,
+  type EmbeddingModelId,
+  type RetrievalLanguageHint,
+  type SupportedSourceFormat,
 } from '@ai-companion/shared';
+
+export { normalizeArabicSearchText };
 
 export interface HybridRetrievalQuery {
   readonly ownerUserId: string;
@@ -45,29 +48,6 @@ export interface VectorRetrievalPort {
   searchHybrid(query: HybridRetrievalQuery): Promise<readonly RetrievedChunkMatch[]>;
 }
 
-/**
- * Normalizes Arabic diacritics (tashkeel), tatweel, and common letter variants
- * (alef hamza forms -> bare alef, alef maqsura -> yaa, taa marbuta -> haa) so
- * PostgreSQL full text indexing and search match standard Arabic prose reliably.
- */
-export function normalizeArabicSearchText(input: string): string {
-  return (
-    input
-      .normalize('NFKC')
-      // Strip Arabic tashkeel diacritics (U+064B..U+065F, U+0670) and tatweel (U+0640)
-      // Kept separate from the combining mark range to avoid misleading character class sequences.
-      .replace(/(?:\u0640|[\u064B-\u065F\u0670])/g, '')
-      // Unify alef variants (أ إ آ ٱ -> ا)
-      .replace(/[\u0622\u0623\u0625\u0671]/g, '\u0627')
-      // Unify alef maqsura to yaa (ى -> ي)
-      .replace(/\u0649/g, '\u064A')
-      // Unify taa marbuta to haa (ة -> ه)
-      .replace(/\u0629/g, '\u0647')
-      .replace(/\s+/g, ' ')
-      .trim()
-  );
-}
-
 export interface CreatePresignedUploadRequest {
   readonly objectKey: string;
   readonly contentType: string;
@@ -89,8 +69,15 @@ export interface ObjectMetadataSnapshot {
   readonly headerBytes: Uint8Array;
 }
 
+export interface PutObjectBufferRequest {
+  readonly objectKey: string;
+  readonly contentType: string;
+  readonly body: Buffer | Uint8Array;
+}
+
 export interface ObjectStoragePort {
   createPresignedUpload(request: CreatePresignedUploadRequest): Promise<PresignedUploadInstruction>;
+  putObjectBuffer(request: PutObjectBufferRequest): Promise<void>;
   inspectUploadedObjectHeader(
     objectKey: string,
     headerByteCount: number,

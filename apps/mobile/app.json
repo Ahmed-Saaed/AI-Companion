@@ -47,7 +47,8 @@
           "supportedLocales": ["en", "ar"]
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-secure-store"
     ],
     "extra": {
       "supportsRTL": true

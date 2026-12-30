@@ -21,13 +21,27 @@ import enCommon from './locales/en/common.json';
 import enNavigation from './locales/en/navigation.json';
 import enStates from './locales/en/states.json';
 import enShowcase from './locales/en/showcase.json';
+import enAuth from './locales/en/auth.json';
+import enSpaces from './locales/en/spaces.json';
+import enDocuments from './locales/en/documents.json';
 
 import arCommon from './locales/ar/common.json';
 import arNavigation from './locales/ar/navigation.json';
 import arStates from './locales/ar/states.json';
 import arShowcase from './locales/ar/showcase.json';
+import arAuth from './locales/ar/auth.json';
+import arSpaces from './locales/ar/spaces.json';
+import arDocuments from './locales/ar/documents.json';
 
-export const I18N_NAMESPACES = ['common', 'navigation', 'states', 'showcase'] as const;
+export const I18N_NAMESPACES = [
+  'common',
+  'navigation',
+  'states',
+  'showcase',
+  'auth',
+  'spaces',
+  'documents',
+] as const;
 
 export const i18nResources = {
   en: {
@@ -35,12 +49,18 @@ export const i18nResources = {
     navigation: enNavigation,
     states: enStates,
     showcase: enShowcase,
+    auth: enAuth,
+    spaces: enSpaces,
+    documents: enDocuments,
   },
   ar: {
     common: arCommon,
     navigation: arNavigation,
     states: arStates,
     showcase: arShowcase,
+    auth: arAuth,
+    spaces: arSpaces,
+    documents: arDocuments,
   },
 } as const;
 
