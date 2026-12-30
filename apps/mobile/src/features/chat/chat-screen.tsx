@@ -67,10 +67,16 @@ export function ChatScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { colors, spacing, radius } = useTheme();
-  const { spaceId, conversationId: routeConversationId } = useLocalSearchParams<{
+  const {
+    spaceId,
+    conversationId: routeConversationId,
+    newChat: routeNewChat,
+  } = useLocalSearchParams<{
     spaceId: string;
     conversationId?: string;
+    newChat?: string;
   }>();
+  const forceNewChat = routeNewChat === '1';
 
   const language = useAppSelector((state) => state.uiPreferences.language);
   const isOffline = useAppSelector((state) => state.auth.isOffline);
@@ -89,7 +95,7 @@ export function ChatScreen() {
   } = useListConversationsQuery({ spaceId, limit: 20 }, { skip: !spaceId });
 
   const [activeConversationId, setActiveConversationId] = useState<string | null>(
-    routeConversationId ?? null,
+    forceNewChat ? null : (routeConversationId ?? null),
   );
   const [accumulatedConvs, setAccumulatedConvs] = useState<ConversationSummaryDto[]>([]);
   const [convsNextCursor, setConvsNextCursor] = useState<string | null>(null);
@@ -116,10 +122,14 @@ export function ChatScreen() {
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
   useEffect(() => {
+    if (forceNewChat) {
+      setActiveConversationId(null);
+      return;
+    }
     if (routeConversationId && routeConversationId !== activeConversationId) {
       setActiveConversationId(routeConversationId);
     }
-  }, [routeConversationId, activeConversationId]);
+  }, [forceNewChat, routeConversationId, activeConversationId]);
 
   useEffect(() => {
     if (convListData) {
@@ -141,12 +151,13 @@ export function ChatScreen() {
     setMessagesNextCursor(null);
   }, [activeConversationId]);
 
-  // Select the most recent conversation automatically when conversations load.
+  // Select the most recent conversation automatically when conversations load,
+  // unless the user navigated here with ?newChat=1 (e.g. from Search "Ask in chat").
   useEffect(() => {
-    if (!activeConversationId && convListData && convListData.items.length > 0) {
+    if (!forceNewChat && !activeConversationId && convListData && convListData.items.length > 0) {
       setActiveConversationId(convListData.items[0]!.id);
     }
-  }, [activeConversationId, convListData]);
+  }, [forceNewChat, activeConversationId, convListData]);
 
   const {
     data: messagesData,
@@ -489,6 +500,22 @@ export function ChatScreen() {
           >
             <AppText variant="label" color="inkSecondary">
               {t('tabs.notes')}
+            </AppText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: false }}
+            onPress={() =>
+              router.replace({
+                pathname: '/(app)/spaces/[spaceId]/search',
+                params: { spaceId },
+              })
+            }
+            style={[styles.tabItem, { borderRadius: radius.sm }]}
+            testID="space-tab-search"
+          >
+            <AppText variant="label" color="inkSecondary">
+              {t('tabs.search')}
             </AppText>
           </Pressable>
           <Pressable

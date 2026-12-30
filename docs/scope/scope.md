@@ -20,7 +20,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 7 | Grounded streaming chat and citations | Slice 1 | done |
 | 8 | Book ingestion for PDF and EPUB | Slice 2 | done |
 | 9 | Conversation history and saved bookmarks | Slice 3 | in-progress |
-| 10 | Bilingual semantic search | Slice 3 | planned |
+| 10 | Bilingual semantic search | Slice 3 | done |
 | 11 | Chapter and topic takeaways | Slice 4 | planned |
 | 12 | Spaced repetition flashcards and daily review | Slice 4 | planned |
 | 13 | Usage quotas and store top up bundles | Slice 5 | planned |
@@ -141,13 +141,21 @@ Let users revisit past conversation threads per space, keep unsent message draft
   - [x] Build mobile paginated conversation history, per thread draft persistence, bookmarking actions, and bilingual `SavedLibraryScreen` (`AC-4`, `AC-5`)
   - [x] Run shared, API, and mobile tests, typecheck, lint, and write `docs/learning/09-history-saved-question-bank.md` (`AC-6`)
 - [ ] Verify it: `/check verify conversation history and saved bookmarks`
-- [ ] Test it: `/test conversation history and saved bookmarks`
-spec [0008](../specs/0008-conversation-history-saved-bookmarks.md) (assumed decision) · code in `packages/shared/src/`, `apps/api/src/modules/{chat,saved}/`, `apps/mobile/src/{app/(app)/saved.tsx,features/{chat,saved,documents,spaces},core/i18n/locales/*/saved.json}`
+- [x] Test it: `/test conversation history and saved bookmarks`
+spec [0008](../specs/0008-conversation-history-saved-bookmarks/index.md) (assumed decision) · code in `packages/shared/src/`, `apps/api/src/modules/{chat,saved}/`, `apps/mobile/src/{app/(app)/saved.tsx,features/{chat,saved,documents,spaces},core/i18n/locales/*/saved.json}`
 
-### 10. Bilingual semantic search · needs a decision
+### 10. Bilingual semantic search · done
 Let users search across books and notes in a knowledge space by concept or exact term in English and Arabic, even when they do not remember the exact wording, and open the matching chapter or passage directly.
 **Done when:** concept and exact term queries return authorized ranked excerpts with book, chapter, and page metadata, evaluation tests confirm bilingual recall quality, `why` notes explain ranking choices, and `docs/learning/10-semantic-search-question-bank.md` is written with collapsible self quiz answers.
-- [ ] Design it (spec): `/architect bilingual semantic search`
+- [x] Design it (spec): `/architect bilingual semantic search`
+- [x] Build it: `/develop bilingual semantic search`
+  - [x] Add shared search contracts, `SEARCH_CONFIG`, additive chunk window query schemas, and parameterized `VectorRetrievalPort` (`AC-1`, `AC-3`, `AC-6`)
+  - [x] Extract `AiCredentialResolverService` and build `SearchModule` (hybrid/exact retrieval, Arabic excerpt highlighting, fail open Redis cache, `usage_ledger`, exact fallback) plus `aroundOrdinal`/`beforeOrdinal` chunk windowing (`AC-2` to `AC-6`)
+  - [x] Build bilingual mobile Space Search screen, `expo-sqlite` recent queries with session wipe, Passage Inspector (Jump to source, Save bookmark, Ask in chat), and Document Detail `aroundOrdinal` highlight (`AC-7`, `AC-8`)
+  - [x] Run unit, PostgreSQL integration, and bilingual `search-eval-v1.json` tests and write `docs/learning/10-semantic-search-question-bank.md` (`AC-9`)
+- [ ] Verify it: `/check verify bilingual semantic search` *(skipped native UI; backend/DB verified)*
+- [x] Test it: `/test bilingual semantic search`
+spec [0009](../specs/0009-bilingual-semantic-search/index.md) · code in `packages/shared/src/`, `apps/api/src/{infrastructure/{ai,ports,retrieval},modules/{search,documents,chat,auth}}/`, `apps/api/evals/search-eval-v1.json`, `apps/mobile/src/{app/(app)/spaces/[spaceId]/search.tsx,features/{search,documents,chat},core/{auth,i18n}}/`
 
 ## Slice 4: Active memory
 

@@ -1,0 +1,129 @@
+{
+  "version": "search-eval-v1",
+  "description": "Bilingual (English and Arabic) search evaluation dataset covering concept search, exact phrases, Arabic diacritic/Alef/Teh Marbuta variants, and irrelevant noise rejection.",
+  "corpus": [
+    {
+      "chunkId": "c-en-memory",
+      "documentId": "d-en-memory",
+      "documentTitle": "Make It Stick",
+      "documentFormat": "epub",
+      "ordinal": 0,
+      "chapterTitle": "Chapter 2: To Learn, Retrieve",
+      "sectionPath": "Chapter 2 > Retrieval Practice",
+      "pageNumber": 28,
+      "pageEnd": 29,
+      "content": "Spaced repetition and active retrieval practice strengthen long term memory traces far more effectively than passive rereading of highlighted notes."
+    },
+    {
+      "chunkId": "c-en-sleep",
+      "documentId": "d-en-sleep",
+      "documentTitle": "Why We Sleep",
+      "documentFormat": "pdf",
+      "ordinal": 1,
+      "chapterTitle": "Chapter 6: Memory Consolidation",
+      "sectionPath": "Chapter 6 > Slow Wave Sleep",
+      "pageNumber": 112,
+      "pageEnd": 113,
+      "content": "During deep slow wave sleep, the hippocampus replays newly encoded facts and transfers fragile memories into durable neocortical storage."
+    },
+    {
+      "chunkId": "c-en-atomic",
+      "documentId": "d-en-atomic",
+      "documentTitle": "Reading Notes.md",
+      "documentFormat": "md",
+      "ordinal": 0,
+      "chapterTitle": null,
+      "sectionPath": "Habits > Cue and Routine",
+      "pageNumber": null,
+      "pageEnd": null,
+      "content": "Habit stacking pairs a new reading routine with an existing daily cue so consistency requires minimal willpower."
+    },
+    {
+      "chunkId": "c-ar-asabiyyah",
+      "documentId": "d-ar-muqaddimah",
+      "documentTitle": "مقدمة ابن خلدون",
+      "documentFormat": "pdf",
+      "ordinal": 0,
+      "chapterTitle": "الفصل الثاني: في العمران البدوي",
+      "sectionPath": "الفصل الثاني > العصبية",
+      "pageNumber": 145,
+      "pageEnd": 146,
+      "content": "تُعَدُّ العَصَبِيَّةُ المِحْوَرَ الأَسَاسِيَّ فِي قِيَامِ الدُّوَلِ وَتَمَاسُكِ المُجْتَمَعَاتِ، إِذْ تَضْمَنُ التَّضَامُنَ وَالدِّفَاعَ المُشْتَرَكَ."
+    },
+    {
+      "chunkId": "c-ar-knowledge",
+      "documentId": "d-ar-knowledge",
+      "documentTitle": "ملاحظات المعرفة.md",
+      "documentFormat": "md",
+      "ordinal": 0,
+      "chapterTitle": null,
+      "sectionPath": "المعرفة والمنهج",
+      "pageNumber": null,
+      "pageEnd": null,
+      "content": "تَقُومُ مَعْرِفَةُ التَّارِيخِ فِي الإِسْلَامِ عَلَى التَّحَقُّقِ مِنَ الأَسَانِيدِ وَنَقْدِ المَتْنِ وَالمُقَارَنَةِ المَنْهَجِيَّةِ بَيْنَ المَصَادِرِ."
+    },
+    {
+      "chunkId": "c-ar-reading",
+      "documentId": "d-ar-reading",
+      "documentTitle": "فن القراءة النشطة",
+      "documentFormat": "epub",
+      "ordinal": 2,
+      "chapterTitle": "الفصل الرابع: التلخيص",
+      "sectionPath": "الفصل الرابع > البطاقات",
+      "pageNumber": 64,
+      "pageEnd": 64,
+      "content": "تساعد المراجعة المتباعدة وتدوين الأسئلة بعد كل فصل على تثبيت الأفكار الرئيسية وتجنب النسيان السريع."
+    }
+  ],
+  "cases": [
+    {
+      "id": "en-concept-retrieval",
+      "category": "en_concept",
+      "mode": "hybrid",
+      "query": "active retrieval practice long term memory",
+      "expectedChunkIds": ["c-en-memory"]
+    },
+    {
+      "id": "en-concept-sleep",
+      "category": "en_concept",
+      "mode": "hybrid",
+      "query": "hippocampus slow wave sleep consolidation",
+      "expectedChunkIds": ["c-en-sleep"]
+    },
+    {
+      "id": "en-exact-phrase",
+      "category": "exact_phrase",
+      "mode": "exact",
+      "query": "\"habit stacking\"",
+      "expectedChunkIds": ["c-en-atomic"]
+    },
+    {
+      "id": "ar-concept-asabiyyah",
+      "category": "ar_concept",
+      "mode": "hybrid",
+      "query": "العصبية قيام الدول تماسك المجتمعات",
+      "expectedChunkIds": ["c-ar-asabiyyah"]
+    },
+    {
+      "id": "ar-diacritic-alef-variant",
+      "category": "ar_variant",
+      "mode": "exact",
+      "query": "معرفه التاريخ في الاسلام",
+      "expectedChunkIds": ["c-ar-knowledge"]
+    },
+    {
+      "id": "ar-concept-spaced-review",
+      "category": "ar_concept",
+      "mode": "hybrid",
+      "query": "المراجعة المتباعدة تثبيت الافكار النسيان",
+      "expectedChunkIds": ["c-ar-reading"]
+    },
+    {
+      "id": "irrelevant-noise-rejection",
+      "category": "irrelevant",
+      "mode": "hybrid",
+      "query": "quantum superconductivity cryogenic tokamak plasma",
+      "expectedChunkIds": []
+    }
+  ]
+}

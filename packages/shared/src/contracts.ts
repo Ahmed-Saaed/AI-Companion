@@ -21,6 +21,10 @@ import {
   MESSAGE_STATUSES,
   PUSH_PLATFORMS,
   RAG_CONFIG,
+  SEARCH_CONFIG,
+  SEARCH_FORMAT_FILTERS,
+  SEARCH_MATCH_TYPES,
+  SEARCH_MODES,
   SPACE_REINDEX_STATUSES,
   SUPPORTED_SOURCE_FORMATS,
   SUPPORTED_UI_LANGUAGES,
@@ -548,16 +552,39 @@ export const documentDetailResponseSchema = z.object({
 
 export type DocumentDetailResponse = z.infer<typeof documentDetailResponseSchema>;
 
-export const listDocumentChunksQuerySchema = z.object({
-  limit: z.coerce.number().int().min(1).max(50).default(20),
-  afterOrdinal: z.coerce.number().int().nonnegative().optional(),
-});
+/**
+ * WHY MUTUALLY EXCLUSIVE CHUNK WINDOW CURSORS:
+ * Document detail supports forward pagination (afterOrdinal), upward pagination
+ * (beforeOrdinal), and direct deep source jumps from search hits (aroundOrdinal)
+ * without loading preceding chunks into memory. Combining cursors is ambiguous and
+ * rejected at the contract boundary with 400 VALIDATION_ERROR.
+ */
+export const listDocumentChunksQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(50).default(SEARCH_CONFIG.chunkWindowDefaultLimit),
+    afterOrdinal: z.coerce.number().int().nonnegative().optional(),
+    beforeOrdinal: z.coerce.number().int().nonnegative().optional(),
+    aroundOrdinal: z.coerce.number().int().nonnegative().optional(),
+  })
+  .superRefine((data, ctx) => {
+    const provided = [data.afterOrdinal, data.beforeOrdinal, data.aroundOrdinal].filter(
+      (value) => value !== undefined,
+    );
+    if (provided.length > 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Provide at most one of afterOrdinal, beforeOrdinal, or aroundOrdinal',
+      });
+    }
+  });
 
 export type ListDocumentChunksQuery = z.infer<typeof listDocumentChunksQuerySchema>;
 
 export const listDocumentChunksResponseSchema = z.object({
   items: z.array(documentChunkPreviewDtoSchema),
   nextAfterOrdinal: z.number().int().nonnegative().nullable(),
+  prevBeforeOrdinal: z.number().int().nonnegative().nullable(),
+  hasPrevious: z.boolean(),
   totalChunks: z.number().int().nonnegative(),
 });
 
@@ -880,3 +907,71 @@ export const deleteSavedItemResponseSchema = z.object({
 });
 
 export type DeleteSavedItemResponse = z.infer<typeof deleteSavedItemResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Feature 10: Bilingual semantic search contracts (Spec 0009)
+// ---------------------------------------------------------------------------
+
+export const searchHighlightRangeSchema = z
+  .object({
+    start: z.number().int().nonnegative(),
+    end: z.number().int().positive(),
+  })
+  .refine((range) => range.end > range.start, {
+    message: 'Highlight end offset must be greater than start offset',
+  });
+
+export type SearchHighlightRange = z.infer<typeof searchHighlightRangeSchema>;
+
+export const searchHitDtoSchema = z.object({
+  chunkId: z.string().uuid(),
+  documentId: z.string().uuid(),
+  documentTitle: z.string().min(1),
+  documentFormat: z.enum(SUPPORTED_SOURCE_FORMATS),
+  ordinal: z.number().int().nonnegative(),
+  sectionPath: z.string().nullable(),
+  pageNumber: z.number().int().positive().nullable(),
+  pageEnd: z.number().int().positive().nullable(),
+  chapterTitle: z.string().nullable(),
+  matchType: z.enum(SEARCH_MATCH_TYPES),
+  excerpt: z.string(),
+  highlights: z.array(searchHighlightRangeSchema),
+  content: z.string(),
+});
+
+export type SearchHitDto = z.infer<typeof searchHitDtoSchema>;
+
+export const searchSpaceFiltersSchema = z
+  .object({
+    formats: z.array(z.enum(SEARCH_FORMAT_FILTERS)).min(1).optional(),
+    documentIds: z
+      .array(z.string().uuid())
+      .min(1)
+      .max(SEARCH_CONFIG.maxDocumentIdsFilter)
+      .optional(),
+  })
+  .strict();
+
+export type SearchSpaceFilters = z.infer<typeof searchSpaceFiltersSchema>;
+
+export const searchSpaceRequestSchema = z
+  .object({
+    query: z.string().trim().min(SEARCH_CONFIG.minQueryLength).max(SEARCH_CONFIG.maxQueryLength),
+    mode: z.enum(SEARCH_MODES).default('hybrid'),
+    limit: z.number().int().min(1).max(SEARCH_CONFIG.maxLimit).default(SEARCH_CONFIG.defaultLimit),
+    filters: searchSpaceFiltersSchema.optional(),
+  })
+  .strict();
+
+export type SearchSpaceRequest = z.infer<typeof searchSpaceRequestSchema>;
+
+export const searchSpaceResponseSchema = z.object({
+  queryModeUsed: z.enum(SEARCH_MODES),
+  degradedToExact: z.boolean(),
+  indexedDocumentCount: z.number().int().nonnegative(),
+  processingDocumentCount: z.number().int().nonnegative(),
+  totalReturned: z.number().int().nonnegative(),
+  results: z.array(searchHitDtoSchema),
+});
+
+export type SearchSpaceResponse = z.infer<typeof searchSpaceResponseSchema>;

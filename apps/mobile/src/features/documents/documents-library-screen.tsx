@@ -140,6 +140,28 @@ export function DocumentsLibraryScreen() {
             accessibilityState={{ selected: false }}
             onPress={() =>
               router.replace({
+                pathname: '/(app)/spaces/[spaceId]/search',
+                params: { spaceId },
+              })
+            }
+            style={{
+              flex: 1,
+              minHeight: 40,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: radius.sm,
+            }}
+            testID="space-tab-search"
+          >
+            <AppText variant="label" color="inkSecondary">
+              {tChat('tabs.search')}
+            </AppText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: false }}
+            onPress={() =>
+              router.replace({
                 pathname: '/(app)/spaces/[spaceId]/chat',
                 params: { spaceId },
               })

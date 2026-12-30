@@ -42,19 +42,26 @@ export class RedisOrMemoryThrottlerStorage implements ThrottlerStorage {
     const namespacedKey = `throttle:${throttlerName}:${key}`;
 
     if (this.redis) {
-      const totalHits = await this.redis.incr(namespacedKey);
-      let pttl = await this.redis.pttl(namespacedKey);
-      if (totalHits === 1 || pttl < 0) {
-        await this.redis.pexpire(namespacedKey, ttl);
-        pttl = ttl;
+      try {
+        const totalHits = await this.redis.incr(namespacedKey);
+        let pttl = await this.redis.pttl(namespacedKey);
+        if (totalHits === 1 || pttl < 0) {
+          await this.redis.pexpire(namespacedKey, ttl);
+          pttl = ttl;
+        }
+        const isBlocked = totalHits > limit;
+        return {
+          totalHits,
+          timeToExpire: Math.max(1, Math.ceil(pttl / 1000)),
+          isBlocked,
+          timeToBlockExpire: isBlocked ? Math.max(1, Math.ceil(blockDuration / 1000)) : 0,
+        };
+      } catch {
+        // WHY FAIL OPEN TO IN-MEMORY THROTTLE:
+        // A transient Redis outage must never turn throttled API routes (such as search
+        // or chat) into HTTP 500s; falling back to the local in-memory window preserves
+        // per-instance rate limiting while keeping the user's library reachable.
       }
-      const isBlocked = totalHits > limit;
-      return {
-        totalHits,
-        timeToExpire: Math.max(1, Math.ceil(pttl / 1000)),
-        isBlocked,
-        timeToBlockExpire: isBlocked ? Math.max(1, Math.ceil(blockDuration / 1000)) : 0,
-      };
     }
 
     const now = Date.now();

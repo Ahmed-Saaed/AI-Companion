@@ -300,6 +300,41 @@ export const RAG_CONFIG = {
   activePromptVersion: 'rag-chat-v1',
 } as const;
 
+export const SEARCH_MODES = ['hybrid', 'exact'] as const;
+export type SearchMode = (typeof SEARCH_MODES)[number];
+
+export const SEARCH_MATCH_TYPES = ['both', 'semantic', 'exact'] as const;
+export type SearchMatchType = (typeof SEARCH_MATCH_TYPES)[number];
+
+export const SEARCH_FORMAT_FILTERS = ['book', 'note'] as const;
+export type SearchFormatFilter = (typeof SEARCH_FORMAT_FILTERS)[number];
+
+/**
+ * WHY CENTRALIZED SEARCH_CONFIG CONSTANTS:
+ * Search query bounds, semantic relevance ceiling, excerpt window sizing, Redis cache
+ * TTL/timeouts, and mobile recent query limits must stay aligned across backend
+ * retrieval, API validation, eval tests, and mobile UI without drifting.
+ */
+export const SEARCH_CONFIG = {
+  minQueryLength: 2,
+  maxQueryLength: 500,
+  defaultLimit: 20,
+  maxLimit: 30,
+  maxDocumentIdsFilter: 25,
+  semanticTopK: 40,
+  lexicalTopK: 40,
+  rrfK: 60,
+  maxSemanticDistance: 0.72,
+  excerptMaxChars: 280,
+  excerptContextBeforeChars: 80,
+  queryEmbeddingCacheTtlSeconds: 300,
+  queryEmbeddingCacheTimeoutMs: 250,
+  embeddingTimeoutMs: 6000,
+  recentSearchesMaxPerSpace: 10,
+  chunkWindowDefaultLimit: 20,
+  searchRateLimitPerMinute: 30,
+} as const;
+
 export const SYSTEM_LIMITS = {
   maxFileBytes: 50 * 1024 * 1024,
   maxTextNoteBytes: 5_242_880,

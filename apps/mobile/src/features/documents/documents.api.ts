@@ -13,6 +13,7 @@ import {
   type CreateUploadUrlResponse,
   type DeleteDocumentResponse,
   type DocumentDetailResponse,
+  type DocumentIngestionState,
   type FinalizeUploadRequest,
   type FinalizeUploadResponse,
   type ListDocumentChunksResponse,
@@ -25,6 +26,7 @@ export interface ListDocumentsArgs {
   readonly spaceId: string;
   readonly limit?: number;
   readonly cursor?: string;
+  readonly status?: DocumentIngestionState;
 }
 
 export interface DocumentRefArgs {
@@ -34,6 +36,8 @@ export interface DocumentRefArgs {
 
 export interface ListChunksArgs extends DocumentRefArgs {
   readonly afterOrdinal?: number;
+  readonly beforeOrdinal?: number;
+  readonly aroundOrdinal?: number;
   readonly limit?: number;
 }
 
@@ -56,11 +60,14 @@ export const documentChunksTag = (documentId: string) => ({
 export const documentsApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     listDocuments: builder.query<ListDocumentsResponse, ListDocumentsArgs>({
-      query: ({ spaceId, limit, cursor }) => {
+      query: ({ spaceId, limit, cursor, status }) => {
         const params = new URLSearchParams();
         params.set('limit', String(limit ?? 20));
         if (cursor) {
           params.set('cursor', cursor);
+        }
+        if (status) {
+          params.set('status', status);
         }
         return `/v1/spaces/${spaceId}/documents?${params.toString()}`;
       },
@@ -73,10 +80,14 @@ export const documentsApi = baseApi.injectEndpoints({
       providesTags: (_result, _error, arg) => [{ type: 'Document', id: arg.documentId }],
     }),
     listDocumentChunks: builder.query<ListDocumentChunksResponse, ListChunksArgs>({
-      query: ({ spaceId, documentId, afterOrdinal, limit }) => {
+      query: ({ spaceId, documentId, afterOrdinal, beforeOrdinal, aroundOrdinal, limit }) => {
         const params = new URLSearchParams();
         params.set('limit', String(limit ?? 20));
-        if (afterOrdinal !== undefined) {
+        if (aroundOrdinal !== undefined) {
+          params.set('aroundOrdinal', String(aroundOrdinal));
+        } else if (beforeOrdinal !== undefined) {
+          params.set('beforeOrdinal', String(beforeOrdinal));
+        } else if (afterOrdinal !== undefined) {
           params.set('afterOrdinal', String(afterOrdinal));
         }
         return `/v1/spaces/${spaceId}/documents/${documentId}/chunks?${params.toString()}`;

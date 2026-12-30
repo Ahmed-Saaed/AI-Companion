@@ -32,6 +32,7 @@ import {
   isRetryableIngestionFailureCode,
   isValidEmbeddingModelPair,
   listDocumentChunksQuerySchema,
+  listDocumentChunksResponseSchema,
   listSavedItemsQuerySchema,
   listSavedItemsResponseSchema,
   listSpacesQuerySchema,
@@ -43,6 +44,10 @@ import {
   normalizeArabicSearchText,
   normalizeDocumentFilename,
   normalizeNoteFilename,
+  searchHighlightRangeSchema,
+  searchHitDtoSchema,
+  searchSpaceRequestSchema,
+  searchSpaceResponseSchema,
   RAG_CONFIG,
   readinessResponseSchema,
   registerPushTokenRequestSchema,
@@ -801,5 +806,93 @@ describe('@ai-companion/shared Zod 4 API and SSE contracts', () => {
         requestId: 'req_saved',
       }).code,
     ).toBe('SAVED_ITEM_NOT_FOUND');
+  });
+
+  it('validates bilingual search contracts and mutually exclusive chunk window cursors (Spec 0009 AC-1, AC-6)', () => {
+    const parsedReq = searchSpaceRequestSchema.parse({
+      query: '  معرفة العصبية  ',
+      filters: {
+        formats: ['book'],
+        documentIds: ['550e8400-e29b-41d4-a716-446655440000'],
+      },
+    });
+    expect(parsedReq.query).toBe('معرفة العصبية');
+    expect(parsedReq.mode).toBe('hybrid');
+    expect(parsedReq.limit).toBe(20);
+
+    // Reject < 2 chars, empty filter arrays, and > 25 documentIds
+    expect(() => searchSpaceRequestSchema.parse({ query: 'a' })).toThrow();
+    expect(() =>
+      searchSpaceRequestSchema.parse({ query: 'valid query', filters: { formats: [] } }),
+    ).toThrow();
+    expect(() =>
+      searchSpaceRequestSchema.parse({ query: 'valid query', filters: { documentIds: [] } }),
+    ).toThrow();
+    expect(() =>
+      searchSpaceRequestSchema.parse({
+        query: 'valid query',
+        filters: {
+          documentIds: Array.from(
+            { length: 26 },
+            (_, i) => `550e8400-e29b-41d4-a716-4466554400${String(i).padStart(2, '0')}`,
+          ),
+        },
+      }),
+    ).toThrow();
+
+    expect(() => searchHighlightRangeSchema.parse({ start: 5, end: 5 })).toThrow();
+    expect(searchHighlightRangeSchema.parse({ start: 2, end: 8 })).toEqual({ start: 2, end: 8 });
+
+    const hit = searchHitDtoSchema.parse({
+      chunkId: '550e8400-e29b-41d4-a716-446655440010',
+      documentId: '550e8400-e29b-41d4-a716-446655440011',
+      documentTitle: 'Muqaddimah',
+      documentFormat: 'pdf',
+      ordinal: 12,
+      sectionPath: 'Chapter 2',
+      pageNumber: 42,
+      pageEnd: 43,
+      chapterTitle: 'Bedouin Civilization',
+      matchType: 'both',
+      excerpt: '...Asabiyyah drives dynastic cycles...',
+      highlights: [{ start: 3, end: 12 }],
+      content: 'Asabiyyah drives dynastic cycles across generations.',
+    });
+    expect(
+      searchSpaceResponseSchema.parse({
+        queryModeUsed: 'hybrid',
+        degradedToExact: false,
+        indexedDocumentCount: 4,
+        processingDocumentCount: 1,
+        totalReturned: 1,
+        results: [hit],
+      }).totalReturned,
+    ).toBe(1);
+
+    // Chunk window cursors: single cursor passes, multiple cursors fail
+    expect(listDocumentChunksQuerySchema.parse({ aroundOrdinal: '42', limit: '10' })).toEqual({
+      limit: 10,
+      aroundOrdinal: 42,
+    });
+    expect(listDocumentChunksQuerySchema.parse({ beforeOrdinal: '10' })).toEqual({
+      limit: 20,
+      beforeOrdinal: 10,
+    });
+    expect(() =>
+      listDocumentChunksQuerySchema.parse({ aroundOrdinal: 10, afterOrdinal: 5 }),
+    ).toThrow();
+    expect(() =>
+      listDocumentChunksQuerySchema.parse({ beforeOrdinal: 10, afterOrdinal: 5 }),
+    ).toThrow();
+
+    expect(
+      listDocumentChunksResponseSchema.parse({
+        items: [],
+        nextAfterOrdinal: null,
+        prevBeforeOrdinal: null,
+        hasPrevious: true,
+        totalChunks: 40,
+      }).hasPrevious,
+    ).toBe(true);
   });
 });

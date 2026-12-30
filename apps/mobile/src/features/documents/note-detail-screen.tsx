@@ -106,7 +106,21 @@ export function NoteDetailScreen() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { spacing, colors, radius } = useTheme();
-  const { spaceId, documentId } = useLocalSearchParams<{ spaceId: string; documentId: string }>();
+  const {
+    spaceId,
+    documentId,
+    aroundOrdinal: rawAroundOrdinal,
+    highlightChunkId,
+  } = useLocalSearchParams<{
+    spaceId: string;
+    documentId: string;
+    aroundOrdinal?: string;
+    highlightChunkId?: string;
+  }>();
+  const parsedAroundOrdinal =
+    rawAroundOrdinal !== undefined && /^\d+$/.test(rawAroundOrdinal)
+      ? Number.parseInt(rawAroundOrdinal, 10)
+      : undefined;
 
   // Suppress duplicate foreground push notifications while the user is already viewing this book.
   useEffect(() => {
@@ -153,29 +167,66 @@ export function NoteDetailScreen() {
   const [deleteDocument, { isLoading: isDeleting }] = useDeleteDocumentMutation();
   const [retryFailed, setRetryFailed] = useState(false);
 
-  const [chunksOpen, setChunksOpen] = useState(false);
+  const [chunksOpen, setChunksOpen] = useState(parsedAroundOrdinal !== undefined);
   const [bookmarkChunk, setBookmarkChunk] = useState<DocumentChunkPreviewDto | null>(null);
   const [createSavedItem, { isLoading: isSavingBookmark }] = useCreateSavedItemMutation();
   const { data: firstChunks } = useListDocumentChunksQuery(
-    { spaceId, documentId, limit: 10 },
+    {
+      spaceId,
+      documentId,
+      limit: 20,
+      ...(parsedAroundOrdinal !== undefined ? { aroundOrdinal: parsedAroundOrdinal } : {}),
+    },
     { skip: !chunksOpen || !doc || doc.chunkCount === 0 },
   );
-  const [loadChunkPage] = useLazyListDocumentChunksQuery();
+  const [loadChunkPage, { isFetching: isLoadingChunkPage }] = useLazyListDocumentChunksQuery();
+  const [earlierChunks, setEarlierChunks] = useState<DocumentChunkPreviewDto[]>([]);
+  const [prevCursor, setPrevCursor] = useState<number | null | undefined>(undefined);
   const [moreChunks, setMoreChunks] = useState<DocumentChunkPreviewDto[]>([]);
   const [moreCursor, setMoreCursor] = useState<number | null | undefined>(undefined);
 
-  const chunkItems = [...(firstChunks?.items ?? []), ...moreChunks];
+  useEffect(() => {
+    if (parsedAroundOrdinal !== undefined) {
+      setChunksOpen(true);
+      setEarlierChunks([]);
+      setPrevCursor(undefined);
+      setMoreChunks([]);
+      setMoreCursor(undefined);
+    }
+  }, [parsedAroundOrdinal, highlightChunkId]);
+
+  const chunkItems = [...earlierChunks, ...(firstChunks?.items ?? []), ...moreChunks];
+  const prevBefore =
+    prevCursor === undefined ? (firstChunks?.prevBeforeOrdinal ?? null) : prevCursor;
   const nextAfter = moreCursor === undefined ? (firstChunks?.nextAfterOrdinal ?? null) : moreCursor;
+  const jumpedChunkMissing =
+    Boolean(highlightChunkId) &&
+    firstChunks !== undefined &&
+    !chunkItems.some((c) => c.id === highlightChunkId);
+
+  const loadPreviousChunks = async () => {
+    if (prevBefore === null || isLoadingChunkPage) {
+      return;
+    }
+    const page = await loadChunkPage({
+      spaceId,
+      documentId,
+      beforeOrdinal: prevBefore,
+      limit: 20,
+    }).unwrap();
+    setEarlierChunks((prev) => [...page.items, ...prev]);
+    setPrevCursor(page.prevBeforeOrdinal);
+  };
 
   const loadMoreChunks = async () => {
-    if (nextAfter === null) {
+    if (nextAfter === null || isLoadingChunkPage) {
       return;
     }
     const page = await loadChunkPage({
       spaceId,
       documentId,
       afterOrdinal: nextAfter,
-      limit: 10,
+      limit: 20,
     }).unwrap();
     setMoreChunks((prev) => [...prev, ...page.items]);
     setMoreCursor(page.nextAfterOrdinal);
@@ -370,63 +421,104 @@ export function NoteDetailScreen() {
             {chunksOpen ? (
               <View style={{ gap: spacing.ms }} testID="note-chunk-list">
                 <AppText variant="sectionTitle">{t('detail.chunks.title')}</AppText>
+                {jumpedChunkMissing ? (
+                  <Surface
+                    variant="subtle"
+                    padding="sm"
+                    radiusToken="md"
+                    style={{ backgroundColor: colors.statusWarningSoft }}
+                    testID="note-chunks-jump-missing-notice"
+                  >
+                    <AppText variant="caption" color="statusWarning">
+                      {t('detail.chunks.jumpMissingNotice')}
+                    </AppText>
+                  </Surface>
+                ) : null}
+                {prevBefore !== null ? (
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    label={t('detail.chunks.loadPrevious')}
+                    disabled={isLoadingChunkPage}
+                    onPress={() => void loadPreviousChunks()}
+                    testID="note-chunks-load-previous"
+                  />
+                ) : null}
                 {chunkItems.length === 0 ? (
                   <AppText variant="subhead" color="inkSecondary">
                     {t('detail.chunks.empty')}
                   </AppText>
                 ) : (
-                  chunkItems.map((chunk) => (
-                    <Surface key={chunk.id} variant="card" padding="md" radiusToken="md">
-                      <View style={{ gap: spacing.xs }}>
-                        {chunk.sectionPath || chunk.chapterTitle ? (
-                          <AppText variant="label" color="accentPrimary" numberOfLines={2}>
-                            {isolateBidi(chunk.sectionPath ?? chunk.chapterTitle ?? '')}
+                  chunkItems.map((chunk) => {
+                    const isHighlighted = highlightChunkId === chunk.id;
+                    return (
+                      <Surface
+                        key={chunk.id}
+                        variant="card"
+                        padding="md"
+                        radiusToken="md"
+                        style={
+                          isHighlighted
+                            ? {
+                                backgroundColor: colors.accentSoft,
+                                borderColor: colors.accentPrimary,
+                                borderWidth: 1.5,
+                              }
+                            : undefined
+                        }
+                        testID={isHighlighted ? `highlighted-chunk-${chunk.id}` : undefined}
+                      >
+                        <View style={{ gap: spacing.xs }}>
+                          {chunk.sectionPath || chunk.chapterTitle ? (
+                            <AppText variant="label" color="accentPrimary" numberOfLines={2}>
+                              {isolateBidi(chunk.sectionPath ?? chunk.chapterTitle ?? '')}
+                            </AppText>
+                          ) : null}
+                          <AppText variant="body">{chunk.content}</AppText>
+                          <AppText variant="caption" color="inkSecondary">
+                            {[
+                              chunk.pageNumber !== null
+                                ? chunk.pageEnd !== null && chunk.pageEnd > chunk.pageNumber
+                                  ? t('detail.chunks.pageRange', {
+                                      start: formatNumber(chunk.pageNumber),
+                                      end: formatNumber(chunk.pageEnd),
+                                    })
+                                  : t('detail.chunks.page', {
+                                      page: formatNumber(chunk.pageNumber),
+                                    })
+                                : null,
+                              chunk.chapterIndex !== null
+                                ? t('detail.chunks.chapter', {
+                                    index: formatNumber(chunk.chapterIndex),
+                                  })
+                                : null,
+                              chunk.lineStart && chunk.lineEnd
+                                ? t('detail.chunks.lines', {
+                                    start: formatNumber(chunk.lineStart),
+                                    end: formatNumber(chunk.lineEnd),
+                                  })
+                                : null,
+                              t('detail.chunks.tokens', { count: formatNumber(chunk.tokenCount) }),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </AppText>
-                        ) : null}
-                        <AppText variant="body">{chunk.content}</AppText>
-                        <AppText variant="caption" color="inkSecondary">
-                          {[
-                            chunk.pageNumber !== null
-                              ? chunk.pageEnd !== null && chunk.pageEnd > chunk.pageNumber
-                                ? t('detail.chunks.pageRange', {
-                                    start: formatNumber(chunk.pageNumber),
-                                    end: formatNumber(chunk.pageEnd),
-                                  })
-                                : t('detail.chunks.page', {
-                                    page: formatNumber(chunk.pageNumber),
-                                  })
-                              : null,
-                            chunk.chapterIndex !== null
-                              ? t('detail.chunks.chapter', {
-                                  index: formatNumber(chunk.chapterIndex),
-                                })
-                              : null,
-                            chunk.lineStart && chunk.lineEnd
-                              ? t('detail.chunks.lines', {
-                                  start: formatNumber(chunk.lineStart),
-                                  end: formatNumber(chunk.lineEnd),
-                                })
-                              : null,
-                            t('detail.chunks.tokens', { count: formatNumber(chunk.tokenCount) }),
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </AppText>
-                        {!isOffline ? (
-                          <View style={{ alignItems: 'flex-start' }}>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              leadingIcon={Bookmark}
-                              label={tSaved('actions.saveBookmark')}
-                              onPress={() => setBookmarkChunk(chunk)}
-                              testID={`save-chunk-bookmark-${chunk.id}`}
-                            />
-                          </View>
-                        ) : null}
-                      </View>
-                    </Surface>
-                  ))
+                          {!isOffline ? (
+                            <View style={{ alignItems: 'flex-start' }}>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                leadingIcon={Bookmark}
+                                label={tSaved('actions.saveBookmark')}
+                                onPress={() => setBookmarkChunk(chunk)}
+                                testID={`save-chunk-bookmark-${chunk.id}`}
+                              />
+                            </View>
+                          ) : null}
+                        </View>
+                      </Surface>
+                    );
+                  })
                 )}
                 {nextAfter !== null ? (
                   <Button

@@ -13,6 +13,8 @@ import {
   type AiProviderId,
   type EmbeddingModelId,
   type RetrievalLanguageHint,
+  type SearchMatchType,
+  type SearchMode,
   type SupportedSourceFormat,
 } from '@ai-companion/shared';
 
@@ -23,23 +25,32 @@ export interface HybridRetrievalQuery {
   readonly knowledgeSpaceId: string;
   readonly embeddingProvider: AiProviderId;
   readonly embeddingModel: EmbeddingModelId;
-  readonly queryVector1536: readonly number[];
+  readonly queryVector1536?: readonly number[];
   readonly rawQueryText: string;
   readonly normalizedQueryText: string;
   readonly languageHint: RetrievalLanguageHint;
   readonly limit: number;
+  readonly mode?: SearchMode;
   readonly documentIdsFilter?: readonly string[];
+  readonly formatsFilter?: readonly SupportedSourceFormat[];
+  readonly semanticTopK?: number;
+  readonly lexicalTopK?: number;
+  readonly maxSemanticDistance?: number;
+  readonly maxResults?: number;
 }
 
 export interface RetrievedChunkMatch {
   readonly chunkId: string;
   readonly documentId: string;
   readonly documentTitle: string;
+  readonly documentFormat: SupportedSourceFormat;
   readonly ordinal: number;
   readonly content: string;
   readonly pageNumber: number | null;
   readonly pageEnd: number | null;
+  readonly chapterTitle: string | null;
   readonly sectionPath: string | null;
+  readonly matchType: SearchMatchType;
   readonly fusedRrfScore: number;
   readonly semanticDistance: number | null;
   readonly lexicalRank: number | null;

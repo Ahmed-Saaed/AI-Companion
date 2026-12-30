@@ -15,6 +15,7 @@
     "db:migrate": "tsx --env-file-if-exists=.env src/infrastructure/database/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/infrastructure/database/seed.ts",
     "eval:rag:live": "tsx --env-file-if-exists=.env scripts/eval-rag-live.ts",
+    "eval:search:live": "tsx --env-file-if-exists=.env scripts/eval-search-live.ts",
     "test": "vitest run"
   },
   "dependencies": {

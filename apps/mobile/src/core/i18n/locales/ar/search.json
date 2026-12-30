@@ -1,0 +1,72 @@
+{
+  "title": "بحث",
+  "placeholder": "ابحث بالمعنى أو بعبارة مطابقة...",
+  "submit": "بحث",
+  "clearQuery": "مسح البحث",
+  "modes": {
+    "hybrid": "المعنى + المطابق",
+    "exact": "كلمات مطابقة"
+  },
+  "filters": {
+    "all": "كل المصادر",
+    "books": "الكتب",
+    "notes": "الملاحظات",
+    "documents": "تصفية حسب المصدر",
+    "documentsSelected": "تم اختيار {{count}}",
+    "clearDocuments": "مسح تصفية المصادر",
+    "loadMoreDocuments": "تحميل المزيد من المصادر"
+  },
+  "matchTypes": {
+    "both": "المعنى + المطابق",
+    "semantic": "بالمعنى",
+    "exact": "مطابق"
+  },
+  "recent": {
+    "title": "عمليات البحث الأخيرة",
+    "clearAll": "مسح الكل",
+    "removeA11y": "حذف البحث الأخير {{query}}"
+  },
+  "banners": {
+    "offline": "أنت غير متصل بالإنترنت. أعد الاتصال للبحث في هذه المساحة.",
+    "degradedToExact": "البحث الدلالي غير متاح مؤقتاً. يتم عرض النتائج النصية المطابقة بدلاً من ذلك.",
+    "processingNotice_zero": "لا توجد مصادر قيد الفهرسة حالياً.",
+    "processingNotice_one": "هناك مصدر واحد قيد الفهرسة وسيظهر في البحث فور جاهزيته.",
+    "processingNotice_two": "هناك مصدران قيد الفهرسة وسيظهران في البحث فور جاهزيتهما.",
+    "processingNotice_few": "هناك {{count}} مصادر قيد الفهرسة وستظهر في البحث فور جاهزيتها.",
+    "processingNotice_many": "هناك {{count}} مصدراً قيد الفهرسة وستظهر في البحث فور جاهزيتها.",
+    "processingNotice_other": "هناك {{count}} مصدر قيد الفهرسة وستظهر في البحث فور جاهزيتها."
+  },
+  "states": {
+    "idleTitle": "ابحث في هذه المساحة المعرفية",
+    "idleDescription": "ابحث في كتبك وملاحظاتك المفهرسة بالمعنى أو بالنص المطابق بالعربية والإنجليزية.",
+    "emptySpaceTitle": "لا توجد مصادر مفهرسة بعد",
+    "emptySpaceDescription": "ارفع كتاباً أو ملاحظة في هذه المساحة أولاً، ثم ابحث في مقاطعها هنا.",
+    "indexingTitle": "المصادر ما زالت قيد الفهرسة",
+    "indexingDescription": "يتم حالياً تجهيز المصادر المرفوعة للبحث. جرّب مرة أخرى بعد لحظات.",
+    "zeroResultsTitle": "لا توجد مقاطع مطابقة",
+    "zeroResultsDescription": "جرّب صياغة مختلفة، أو بدّل بين المعنى والكلمات المطابقة، أو امسح تصفيات المصادر.",
+    "byokRequiredTitle": "مفتاح API مطلوب للبحث بالمعنى",
+    "byokRequiredDescription": "أضف مفتاح API نشطاً لمزود التضمين في هذه المساحة، أو انتقل إلى البحث بالكلمات المطابقة.",
+    "switchToExact": "التبديل إلى كلمات مطابقة",
+    "errorTitle": "تعذّر إكمال البحث",
+    "errorDescription": "حدث خطأ أثناء البحث في هذه المساحة. يرجى المحاولة مرة أخرى.",
+    "retry": "إعادة المحاولة",
+    "resultsCount_zero": "لا توجد نتائج",
+    "resultsCount_one": "نتيجة واحدة",
+    "resultsCount_two": "نتيجتان",
+    "resultsCount_few": "{{count}} نتائج",
+    "resultsCount_many": "{{count}} نتيجة",
+    "resultsCount_other": "{{count}} نتيجة"
+  },
+  "inspector": {
+    "title": "المقطع",
+    "jumpToSource": "الانتقال إلى المصدر",
+    "saveBookmark": "حفظ إشارة مرجعية",
+    "savedBookmark": "تم الحفظ في الإشارات",
+    "alreadyBookmarked": "محفوظ مسبقاً في الإشارات",
+    "askInChat": "اسأل في المحادثة",
+    "page": "صفحة {{page}}",
+    "pageRange": "صفحات {{start}}-{{end}}",
+    "close": "إغلاق"
+  }
+}

@@ -22,7 +22,6 @@ import {
   UnprocessableEntityException,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import {
   cancelGenerationResponseSchema,
   chatMessageDtoSchema,
@@ -58,7 +57,6 @@ import {
 } from '@ai-companion/shared';
 import { and, count, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import type { ApiEnv } from '../../config/env.schema.js';
 import { DatabaseService } from '../../infrastructure/database/database.service.js';
 import type { AppDatabase, AppTransaction } from '../../infrastructure/database/database.tokens.js';
 import {
@@ -69,17 +67,14 @@ import {
   messageCitations,
   messages,
   usageLedger,
-  userApiKeys,
-  userProfiles,
 } from '../../infrastructure/database/schema/index.js';
+import { AiCredentialResolverService } from '../../infrastructure/ai/ai-credential-resolver.service.js';
 import {
-  CREDENTIAL_VAULT_PORT,
   EMBEDDING_PROVIDER_PORT,
   LLM_PROVIDER_PORT,
   NormalizedProviderException,
   STREAM_BUFFER_PORT,
   VECTOR_RETRIEVAL_PORT,
-  type CredentialVaultPort,
   type EmbeddingProviderPort,
   type LlmProviderPort,
   type ResolvedAiCredential,
@@ -119,10 +114,6 @@ function formatAutoConversationTitle(content: string): string {
   const collapsed = content.replace(/\s+/g, ' ').trim();
   const sliced = Array.from(collapsed).slice(0, RAG_CONFIG.maxConversationTitleChars).join('');
   return sliced.length > 0 ? sliced : 'New chat';
-}
-
-function chatModelForProvider(provider: AiProviderId): string {
-  return provider === 'google-gemini' ? 'gemini-2.5-flash' : 'gpt-4.1-mini';
 }
 
 function mapProviderErrorToChatFailure(err: unknown): {
@@ -205,12 +196,11 @@ export class ChatService implements OnApplicationShutdown {
 
   constructor(
     private readonly dbService: DatabaseService,
-    private readonly config: ConfigService<ApiEnv, true>,
     private readonly promptAssembler: RagPromptAssembler,
+    private readonly credentialResolver: AiCredentialResolverService,
     @Inject(VECTOR_RETRIEVAL_PORT) private readonly retrievalPort: VectorRetrievalPort,
     @Inject(EMBEDDING_PROVIDER_PORT) private readonly embeddingPort: EmbeddingProviderPort,
     @Inject(LLM_PROVIDER_PORT) private readonly llmPort: LlmProviderPort,
-    @Inject(CREDENTIAL_VAULT_PORT) private readonly credentialVault: CredentialVaultPort,
     @Inject(STREAM_BUFFER_PORT) private readonly streamBuffer: StreamBufferPort,
   ) {}
 
@@ -660,10 +650,11 @@ export class ChatService implements OnApplicationShutdown {
       }
     }
 
-    const { embeddingCredential, chatCredential, chatModel } = await this.resolveCredentials(
-      ownerUserId,
-      space.embeddingProvider as AiProviderId,
-    );
+    const { embeddingCredential, chatCredential, chatModel } =
+      await this.credentialResolver.resolveChatAndEmbeddingCredentials(
+        ownerUserId,
+        space.embeddingProvider as AiProviderId,
+      );
 
     const detectedLang = detectDocumentLanguage(input.content);
     const answerLanguage: SupportedUiLanguage =
@@ -1739,119 +1730,6 @@ export class ChatService implements OnApplicationShutdown {
       user: r.user_content,
       assistant: r.assistant_content,
     }));
-  }
-
-  private async resolveCredentials(
-    ownerUserId: string,
-    spaceEmbeddingProvider: AiProviderId,
-  ): Promise<{
-    readonly embeddingCredential: ResolvedAiCredential;
-    readonly chatCredential: ResolvedAiCredential;
-    readonly chatModel: string;
-  }> {
-    const aiMode = this.config.get('AI_PROVIDER_MODE', { infer: true });
-    const [profile] = await this.dbService
-      .getDb()
-      .select({ activeQuotaMode: userProfiles.activeQuotaMode })
-      .from(userProfiles)
-      .where(eq(userProfiles.userId, ownerUserId))
-      .limit(1);
-
-    const quotaMode: AccountQuotaMode = profile?.activeQuotaMode === 'managed' ? 'managed' : 'byok';
-
-    if (aiMode === 'stub') {
-      const stubCred: ResolvedAiCredential = {
-        quotaMode,
-        provider: spaceEmbeddingProvider,
-        apiKey: 'stub_non_network_credential',
-      };
-      return {
-        embeddingCredential: stubCred,
-        chatCredential: stubCred,
-        chatModel: chatModelForProvider(spaceEmbeddingProvider),
-      };
-    }
-
-    const activeKeys = await this.dbService
-      .getDb()
-      .select()
-      .from(userApiKeys)
-      .where(and(eq(userApiKeys.ownerUserId, ownerUserId), eq(userApiKeys.healthStatus, 'active')));
-
-    const decryptRow = async (row: (typeof activeKeys)[number]): Promise<ResolvedAiCredential> => {
-      const plaintext = await this.credentialVault.decryptByokSecret({
-        userId: ownerUserId,
-        keyRecordId: row.id,
-        provider: row.provider as AiProviderId,
-        envelope: {
-          masterKeyVersion: row.masterKeyVersion,
-          wrappedDekBase64: row.wrappedDekBase64,
-          dekWrapIvBase64: row.dekWrapIvBase64,
-          dekWrapAuthTagBase64: row.dekWrapAuthTagBase64,
-          ciphertextBase64: row.ciphertextBase64,
-          payloadIvBase64: row.payloadIvBase64,
-          payloadAuthTagBase64: row.payloadAuthTagBase64,
-        },
-      });
-      return {
-        quotaMode: 'byok',
-        provider: row.provider as AiProviderId,
-        apiKey: plaintext,
-        keyRecordId: row.id,
-      };
-    };
-
-    const matchingByok = activeKeys.find((k) => k.provider === spaceEmbeddingProvider);
-    const anyByok = activeKeys[0];
-    const managedOpenAiKey = this.config.get('OPENAI_API_KEY', { infer: true });
-    const managedGeminiKey = this.config.get('GEMINI_API_KEY', { infer: true });
-
-    let embeddingCredential: ResolvedAiCredential | null = null;
-    if (matchingByok) {
-      embeddingCredential = await decryptRow(matchingByok);
-    } else if (quotaMode === 'managed') {
-      const key = spaceEmbeddingProvider === 'openai' ? managedOpenAiKey : managedGeminiKey;
-      if (key) {
-        embeddingCredential = {
-          quotaMode: 'managed',
-          provider: spaceEmbeddingProvider,
-          apiKey: key,
-        };
-      }
-    }
-
-    if (!embeddingCredential) {
-      throw new ConflictException({
-        code: 'BYOK_KEY_REQUIRED',
-        message: `An active ${spaceEmbeddingProvider} API key is required for this space`,
-      });
-    }
-
-    let chatCredential: ResolvedAiCredential | null = null;
-    if (matchingByok) {
-      chatCredential = embeddingCredential;
-    } else if (anyByok) {
-      chatCredential = await decryptRow(anyByok);
-    } else if (quotaMode === 'managed' && managedOpenAiKey) {
-      chatCredential = {
-        quotaMode: 'managed',
-        provider: 'openai',
-        apiKey: managedOpenAiKey,
-      };
-    }
-
-    if (!chatCredential) {
-      throw new ConflictException({
-        code: 'BYOK_KEY_REQUIRED',
-        message: 'An active OpenAI or Gemini API key is required to chat',
-      });
-    }
-
-    return {
-      embeddingCredential,
-      chatCredential,
-      chatModel: chatModelForProvider(chatCredential.provider),
-    };
   }
 
   private async recordUsageLedger(params: {

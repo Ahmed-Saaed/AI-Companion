@@ -14,7 +14,7 @@
  */
 import { Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { RAG_CONFIG } from '@ai-companion/shared';
+import { RAG_CONFIG, type SearchMatchType, type SupportedSourceFormat } from '@ai-companion/shared';
 import { DatabaseService } from '../database/database.service.js';
 import type {
   HybridRetrievalQuery,
@@ -26,10 +26,12 @@ export interface SemanticHitRow {
   readonly chunkId: string;
   readonly documentId: string;
   readonly documentTitle: string;
+  readonly documentFormat?: SupportedSourceFormat;
   readonly ordinal: number;
   readonly content: string;
   readonly pageNumber: number | null;
   readonly pageEnd?: number | null;
+  readonly chapterTitle?: string | null;
   readonly sectionPath: string | null;
   readonly semanticDistance: number;
 }
@@ -38,10 +40,12 @@ export interface LexicalHitRow {
   readonly chunkId: string;
   readonly documentId: string;
   readonly documentTitle: string;
+  readonly documentFormat?: SupportedSourceFormat;
   readonly ordinal: number;
   readonly content: string;
   readonly pageNumber: number | null;
   readonly pageEnd?: number | null;
+  readonly chapterTitle?: string | null;
   readonly sectionPath: string | null;
   readonly lexicalScore: number;
 }
@@ -76,7 +80,7 @@ export function buildSanitizedOrTsQuery(text: string, scriptFilter?: 'arabic' | 
 
 /**
  * Pure Reciprocal Rank Fusion (1 / (rrfK + rank)) with deterministic tie breaking:
- * fusedRrfScore DESC, semanticDistance ASC NULLS LAST, chunkId ASC.
+ * fusedRrfScore DESC, semanticDistance ASC NULLS LAST, lexicalRank ASC NULLS LAST, chunkId ASC.
  */
 export function fuseHybridRetrievalResults(
   semanticHits: readonly SemanticHitRow[],
@@ -90,10 +94,12 @@ export function fuseHybridRetrievalResults(
       chunkId: string;
       documentId: string;
       documentTitle: string;
+      documentFormat: SupportedSourceFormat;
       ordinal: number;
       content: string;
       pageNumber: number | null;
       pageEnd: number | null;
+      chapterTitle: string | null;
       sectionPath: string | null;
       semanticDistance: number | null;
       semanticRank: number | null;
@@ -109,10 +115,12 @@ export function fuseHybridRetrievalResults(
       chunkId: hit.chunkId,
       documentId: hit.documentId,
       documentTitle: hit.documentTitle,
+      documentFormat: hit.documentFormat ?? 'txt',
       ordinal: hit.ordinal,
       content: hit.content,
       pageNumber: hit.pageNumber,
       pageEnd: hit.pageEnd ?? null,
+      chapterTitle: hit.chapterTitle ?? null,
       sectionPath: hit.sectionPath,
       semanticDistance: hit.semanticDistance,
       semanticRank: rank,
@@ -133,10 +141,12 @@ export function fuseHybridRetrievalResults(
         chunkId: hit.chunkId,
         documentId: hit.documentId,
         documentTitle: hit.documentTitle,
+        documentFormat: hit.documentFormat ?? 'txt',
         ordinal: hit.ordinal,
         content: hit.content,
         pageNumber: hit.pageNumber,
         pageEnd: hit.pageEnd ?? null,
+        chapterTitle: hit.chapterTitle ?? null,
         sectionPath: hit.sectionPath,
         semanticDistance: null,
         semanticRank: null,
@@ -155,32 +165,51 @@ export function fuseHybridRetrievalResults(
     if (distA !== distB) {
       return distA - distB;
     }
+    const lexA = a.lexicalRank ?? Number.POSITIVE_INFINITY;
+    const lexB = b.lexicalRank ?? Number.POSITIVE_INFINITY;
+    if (lexA !== lexB) {
+      return lexA - lexB;
+    }
     return a.chunkId.localeCompare(b.chunkId);
   });
 
-  return sorted.slice(0, limit).map((item) => ({
-    chunkId: item.chunkId,
-    documentId: item.documentId,
-    documentTitle: item.documentTitle,
-    ordinal: item.ordinal,
-    content: item.content,
-    pageNumber: item.pageNumber,
-    pageEnd: item.pageEnd,
-    sectionPath: item.sectionPath,
-    fusedRrfScore: item.fusedRrfScore,
-    semanticDistance: item.semanticDistance,
-    lexicalRank: item.lexicalRank,
-  }));
+  return sorted.slice(0, limit).map((item) => {
+    const matchType: SearchMatchType =
+      item.semanticRank !== null && item.lexicalRank !== null
+        ? 'both'
+        : item.semanticRank !== null
+          ? 'semantic'
+          : 'exact';
+
+    return {
+      chunkId: item.chunkId,
+      documentId: item.documentId,
+      documentTitle: item.documentTitle,
+      documentFormat: item.documentFormat,
+      ordinal: item.ordinal,
+      content: item.content,
+      pageNumber: item.pageNumber,
+      pageEnd: item.pageEnd,
+      chapterTitle: item.chapterTitle,
+      sectionPath: item.sectionPath,
+      matchType,
+      fusedRrfScore: item.fusedRrfScore,
+      semanticDistance: item.semanticDistance,
+      lexicalRank: item.lexicalRank,
+    };
+  });
 }
 
 interface RawSemanticRow {
   chunk_id: string;
   document_id: string;
   document_title: string;
+  document_format: SupportedSourceFormat;
   ordinal: number;
   content: string;
   page_number: number | null;
   page_end: number | null;
+  chapter_title: string | null;
   section_path: string | null;
   semantic_distance: number | string;
 }
@@ -189,10 +218,12 @@ interface RawLexicalRow {
   chunk_id: string;
   document_id: string;
   document_title: string;
+  document_format: SupportedSourceFormat;
   ordinal: number;
   content: string;
   page_number: number | null;
   page_end: number | null;
+  chapter_title: string | null;
   section_path: string | null;
   lexical_score: number | string;
 }
@@ -202,10 +233,14 @@ export class PostgresHybridRetrievalAdapter implements VectorRetrievalPort {
   constructor(private readonly dbService: DatabaseService) {}
 
   async searchHybrid(query: HybridRetrievalQuery): Promise<readonly RetrievedChunkMatch[]> {
-    const vectorLiteral = `[${query.queryVector1536.join(',')}]`;
+    const mode = query.mode ?? 'hybrid';
+    const semanticTopK = query.semanticTopK ?? RAG_CONFIG.semanticTopK;
+    const lexicalTopK = query.lexicalTopK ?? RAG_CONFIG.lexicalTopK;
+    const effectiveLimit = Math.min(query.limit, query.maxResults ?? RAG_CONFIG.maxContextChunks);
+
     const docFilter =
       query.documentIdsFilter && query.documentIdsFilter.length > 0
-        ? query.documentIdsFilter
+        ? Array.from(new Set(query.documentIdsFilter))
         : null;
     const docFilterSql = docFilter
       ? sql`AND d.id IN (${sql.join(
@@ -214,74 +249,109 @@ export class PostgresHybridRetrievalAdapter implements VectorRetrievalPort {
         )})`
       : sql``;
 
+    const formatFilter =
+      query.formatsFilter && query.formatsFilter.length > 0
+        ? Array.from(new Set(query.formatsFilter))
+        : null;
+    const formatFilterSql = formatFilter
+      ? sql`AND d.format IN (${sql.join(
+          formatFilter.map((fmt) => sql`${fmt}`),
+          sql`, `,
+        )})`
+      : sql``;
+
     return this.dbService.getDb().transaction(async (tx) => {
-      await tx.execute(sql`SET LOCAL hnsw.iterative_scan = relaxed_order`);
+      let semanticRows: SemanticHitRow[] = [];
 
-      // Literal embedding_model branch guarantees PostgreSQL matches the partial HNSW index.
-      const semanticResult =
-        query.embeddingModel === 'text-embedding-3-small'
-          ? await tx.execute(sql`
-              SELECT
-                dc.id AS chunk_id,
-                dc.document_id AS document_id,
-                COALESCE(d.title, d.original_filename) AS document_title,
-                dc.ordinal AS ordinal,
-                dc.content AS content,
-                dc.page_number AS page_number,
-                CASE WHEN (dc.metadata->>'pageEnd') ~ '^[0-9]+$' THEN (dc.metadata->>'pageEnd')::integer ELSE NULL END AS page_end,
-                dc.section_path AS section_path,
-                (dce.embedding <=> ${vectorLiteral}::vector)::double precision AS semantic_distance
-              FROM document_chunk_embeddings dce
-              INNER JOIN document_chunks dc
-                ON dc.id = dce.chunk_id AND dc.owner_user_id = dce.owner_user_id
-              INNER JOIN documents d
-                ON d.id = dc.document_id AND d.owner_user_id = dc.owner_user_id
-              WHERE dce.embedding_model = 'text-embedding-3-small'
-                AND dce.owner_user_id = ${query.ownerUserId}
-                AND dce.knowledge_space_id = ${query.knowledgeSpaceId}::uuid
-                AND d.status = 'indexed'
-                ${docFilterSql}
-              ORDER BY dce.embedding <=> ${vectorLiteral}::vector ASC, dc.id ASC
-              LIMIT ${RAG_CONFIG.semanticTopK}
-            `)
-          : await tx.execute(sql`
-              SELECT
-                dc.id AS chunk_id,
-                dc.document_id AS document_id,
-                COALESCE(d.title, d.original_filename) AS document_title,
-                dc.ordinal AS ordinal,
-                dc.content AS content,
-                dc.page_number AS page_number,
-                CASE WHEN (dc.metadata->>'pageEnd') ~ '^[0-9]+$' THEN (dc.metadata->>'pageEnd')::integer ELSE NULL END AS page_end,
-                dc.section_path AS section_path,
-                (dce.embedding <=> ${vectorLiteral}::vector)::double precision AS semantic_distance
-              FROM document_chunk_embeddings dce
-              INNER JOIN document_chunks dc
-                ON dc.id = dce.chunk_id AND dc.owner_user_id = dce.owner_user_id
-              INNER JOIN documents d
-                ON d.id = dc.document_id AND d.owner_user_id = dc.owner_user_id
-              WHERE dce.embedding_model = 'gemini-embedding-001'
-                AND dce.owner_user_id = ${query.ownerUserId}
-                AND dce.knowledge_space_id = ${query.knowledgeSpaceId}::uuid
-                AND d.status = 'indexed'
-                ${docFilterSql}
-              ORDER BY dce.embedding <=> ${vectorLiteral}::vector ASC, dc.id ASC
-              LIMIT ${RAG_CONFIG.semanticTopK}
-            `);
+      if (mode === 'hybrid') {
+        if (!query.queryVector1536 || query.queryVector1536.length === 0) {
+          throw new Error('queryVector1536 is required when retrieval mode is hybrid');
+        }
+        const vectorLiteral = `[${query.queryVector1536.join(',')}]`;
 
-      const semanticRows = (semanticResult.rows as unknown as RawSemanticRow[]).map((row) => ({
-        chunkId: row.chunk_id,
-        documentId: row.document_id,
-        documentTitle: row.document_title,
-        ordinal: Number(row.ordinal),
-        content: row.content,
-        pageNumber: row.page_number === null ? null : Number(row.page_number),
-        pageEnd: row.page_end === null ? null : Number(row.page_end),
-        sectionPath: row.section_path,
-        semanticDistance: Number(row.semantic_distance),
-      }));
+        await tx.execute(sql`SET LOCAL hnsw.iterative_scan = relaxed_order`);
 
-      // Strict bilingual websearch_to_tsquery first (AND semantics).
+        // Literal embedding_model branch guarantees PostgreSQL matches the partial HNSW index.
+        const semanticResult =
+          query.embeddingModel === 'text-embedding-3-small'
+            ? await tx.execute(sql`
+                SELECT
+                  dc.id AS chunk_id,
+                  dc.document_id AS document_id,
+                  COALESCE(d.title, d.original_filename) AS document_title,
+                  d.format AS document_format,
+                  dc.ordinal AS ordinal,
+                  dc.content AS content,
+                  dc.page_number AS page_number,
+                  CASE WHEN (dc.metadata->>'pageEnd') ~ '^[0-9]+$' THEN (dc.metadata->>'pageEnd')::integer ELSE NULL END AS page_end,
+                  NULLIF(dc.metadata->>'chapterTitle', '') AS chapter_title,
+                  dc.section_path AS section_path,
+                  (dce.embedding <=> ${vectorLiteral}::vector)::double precision AS semantic_distance
+                FROM document_chunk_embeddings dce
+                INNER JOIN document_chunks dc
+                  ON dc.id = dce.chunk_id AND dc.owner_user_id = dce.owner_user_id
+                INNER JOIN documents d
+                  ON d.id = dc.document_id AND d.owner_user_id = dc.owner_user_id
+                WHERE dce.embedding_model = 'text-embedding-3-small'
+                  AND dce.owner_user_id = ${query.ownerUserId}
+                  AND dce.knowledge_space_id = ${query.knowledgeSpaceId}::uuid
+                  AND d.status = 'indexed'
+                  ${docFilterSql}
+                  ${formatFilterSql}
+                ORDER BY dce.embedding <=> ${vectorLiteral}::vector ASC, dc.id ASC
+                LIMIT ${semanticTopK}
+              `)
+            : await tx.execute(sql`
+                SELECT
+                  dc.id AS chunk_id,
+                  dc.document_id AS document_id,
+                  COALESCE(d.title, d.original_filename) AS document_title,
+                  d.format AS document_format,
+                  dc.ordinal AS ordinal,
+                  dc.content AS content,
+                  dc.page_number AS page_number,
+                  CASE WHEN (dc.metadata->>'pageEnd') ~ '^[0-9]+$' THEN (dc.metadata->>'pageEnd')::integer ELSE NULL END AS page_end,
+                  NULLIF(dc.metadata->>'chapterTitle', '') AS chapter_title,
+                  dc.section_path AS section_path,
+                  (dce.embedding <=> ${vectorLiteral}::vector)::double precision AS semantic_distance
+                FROM document_chunk_embeddings dce
+                INNER JOIN document_chunks dc
+                  ON dc.id = dce.chunk_id AND dc.owner_user_id = dce.owner_user_id
+                INNER JOIN documents d
+                  ON d.id = dc.document_id AND d.owner_user_id = dc.owner_user_id
+                WHERE dce.embedding_model = 'gemini-embedding-001'
+                  AND dce.owner_user_id = ${query.ownerUserId}
+                  AND dce.knowledge_space_id = ${query.knowledgeSpaceId}::uuid
+                  AND d.status = 'indexed'
+                  ${docFilterSql}
+                  ${formatFilterSql}
+                ORDER BY dce.embedding <=> ${vectorLiteral}::vector ASC, dc.id ASC
+                LIMIT ${semanticTopK}
+              `);
+
+        // WHY POST-FILTER maxSemanticDistance AFTER HNSW LIMIT:
+        // Adding a cosine distance predicate inside WHERE can cause PostgreSQL's planner to
+        // abandon the partial HNSW index in favor of a sequential scan. Filtering the sorted
+        // top-K HNSW rows in memory is O(K), mathematically identical, and keeps HNSW fast.
+        const maxDist = query.maxSemanticDistance;
+        semanticRows = (semanticResult.rows as unknown as RawSemanticRow[])
+          .map((row) => ({
+            chunkId: row.chunk_id,
+            documentId: row.document_id,
+            documentTitle: row.document_title,
+            documentFormat: row.document_format,
+            ordinal: Number(row.ordinal),
+            content: row.content,
+            pageNumber: row.page_number === null ? null : Number(row.page_number),
+            pageEnd: row.page_end === null ? null : Number(row.page_end),
+            chapterTitle: row.chapter_title ?? null,
+            sectionPath: row.section_path,
+            semanticDistance: Number(row.semantic_distance),
+          }))
+          .filter((row) => maxDist === undefined || row.semanticDistance <= maxDist);
+      }
+
+      // Strict bilingual websearch_to_tsquery first (AND + quoted phrase semantics).
       const strictLexicalResult = await tx.execute(sql`
         WITH q AS (
           SELECT (
@@ -293,10 +363,12 @@ export class PostgresHybridRetrievalAdapter implements VectorRetrievalPort {
           dc.id AS chunk_id,
           dc.document_id AS document_id,
           COALESCE(d.title, d.original_filename) AS document_title,
+          d.format AS document_format,
           dc.ordinal AS ordinal,
           dc.content AS content,
           dc.page_number AS page_number,
           CASE WHEN (dc.metadata->>'pageEnd') ~ '^[0-9]+$' THEN (dc.metadata->>'pageEnd')::integer ELSE NULL END AS page_end,
+          NULLIF(dc.metadata->>'chapterTitle', '') AS chapter_title,
           dc.section_path AS section_path,
           ts_rank_cd(dc.search_vector, q.tsq)::double precision AS lexical_score
         FROM document_chunks dc
@@ -307,16 +379,18 @@ export class PostgresHybridRetrievalAdapter implements VectorRetrievalPort {
           AND dc.knowledge_space_id = ${query.knowledgeSpaceId}::uuid
           AND d.status = 'indexed'
           ${docFilterSql}
+          ${formatFilterSql}
           AND q.tsq <> ''::tsquery
           AND dc.search_vector @@ q.tsq
         ORDER BY lexical_score DESC, dc.id ASC
-        LIMIT ${RAG_CONFIG.lexicalTopK}
+        LIMIT ${lexicalTopK}
       `);
 
       let rawLexicalRows = strictLexicalResult.rows as unknown as RawLexicalRow[];
 
-      // Fallback to script-separated sanitized OR tsquery when strict AND returns zero lexical hits.
-      if (rawLexicalRows.length === 0) {
+      // Fallback to script-separated sanitized OR tsquery only when strict AND returns zero hits
+      // AND the user did not supply a double-quoted exact phrase.
+      if (rawLexicalRows.length === 0 && !query.rawQueryText.includes('"')) {
         const orNorm = buildSanitizedOrTsQuery(query.normalizedQueryText, 'arabic');
         const orRaw = buildSanitizedOrTsQuery(query.rawQueryText, 'latin');
         if (orNorm.length > 0 || orRaw.length > 0) {
@@ -331,10 +405,12 @@ export class PostgresHybridRetrievalAdapter implements VectorRetrievalPort {
               dc.id AS chunk_id,
               dc.document_id AS document_id,
               COALESCE(d.title, d.original_filename) AS document_title,
+              d.format AS document_format,
               dc.ordinal AS ordinal,
               dc.content AS content,
               dc.page_number AS page_number,
               CASE WHEN (dc.metadata->>'pageEnd') ~ '^[0-9]+$' THEN (dc.metadata->>'pageEnd')::integer ELSE NULL END AS page_end,
+              NULLIF(dc.metadata->>'chapterTitle', '') AS chapter_title,
               dc.section_path AS section_path,
               ts_rank_cd(dc.search_vector, q.tsq)::double precision AS lexical_score
             FROM document_chunks dc
@@ -345,33 +421,31 @@ export class PostgresHybridRetrievalAdapter implements VectorRetrievalPort {
               AND dc.knowledge_space_id = ${query.knowledgeSpaceId}::uuid
               AND d.status = 'indexed'
               ${docFilterSql}
+              ${formatFilterSql}
               AND q.tsq <> ''::tsquery
               AND dc.search_vector @@ q.tsq
             ORDER BY lexical_score DESC, dc.id ASC
-            LIMIT ${RAG_CONFIG.lexicalTopK}
+            LIMIT ${lexicalTopK}
           `);
           rawLexicalRows = fallbackResult.rows as unknown as RawLexicalRow[];
         }
       }
 
-      const lexicalRows = rawLexicalRows.map((row) => ({
+      const lexicalRows: LexicalHitRow[] = rawLexicalRows.map((row) => ({
         chunkId: row.chunk_id,
         documentId: row.document_id,
         documentTitle: row.document_title,
+        documentFormat: row.document_format,
         ordinal: Number(row.ordinal),
         content: row.content,
         pageNumber: row.page_number === null ? null : Number(row.page_number),
         pageEnd: row.page_end === null ? null : Number(row.page_end),
+        chapterTitle: row.chapter_title ?? null,
         sectionPath: row.section_path,
         lexicalScore: Number(row.lexical_score),
       }));
 
-      return fuseHybridRetrievalResults(
-        semanticRows,
-        lexicalRows,
-        Math.min(query.limit, RAG_CONFIG.maxContextChunks),
-        RAG_CONFIG.rrfK,
-      );
+      return fuseHybridRetrievalResults(semanticRows, lexicalRows, effectiveLimit, RAG_CONFIG.rrfK);
     });
   }
 }

@@ -54,7 +54,21 @@ import {
   type ListDocumentsResponse,
   type RetryDocumentResponse,
 } from '@ai-companion/shared';
-import { and, asc, count, desc, eq, gt, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  sql,
+} from 'drizzle-orm';
 import { z } from 'zod';
 import { DatabaseService } from '../../infrastructure/database/database.service.js';
 import {
@@ -1059,37 +1073,130 @@ export class DocumentsService {
       eq(documentChunks.knowledgeSpaceId, spaceId),
     ];
 
-    const pageConditions =
-      query.afterOrdinal !== undefined
-        ? [...baseConditions, gt(documentChunks.ordinal, query.afterOrdinal)]
-        : baseConditions;
+    const chunkSelectFields = {
+      id: documentChunks.id,
+      ordinal: documentChunks.ordinal,
+      content: documentChunks.content,
+      tokenCount: documentChunks.tokenCount,
+      pageNumber: documentChunks.pageNumber,
+      sectionPath: documentChunks.sectionPath,
+      charStart: documentChunks.charStart,
+      charEnd: documentChunks.charEnd,
+      metadata: documentChunks.metadata,
+    };
 
-    const [rows, totalRows] = await Promise.all([
-      db
-        .select({
-          id: documentChunks.id,
-          ordinal: documentChunks.ordinal,
-          content: documentChunks.content,
-          tokenCount: documentChunks.tokenCount,
-          pageNumber: documentChunks.pageNumber,
-          sectionPath: documentChunks.sectionPath,
-          charStart: documentChunks.charStart,
-          charEnd: documentChunks.charEnd,
-          metadata: documentChunks.metadata,
-        })
+    const [totalRows] = await db
+      .select({ totalChunks: count() })
+      .from(documentChunks)
+      .where(and(...baseConditions));
+    const totalChunks = Number(totalRows?.totalChunks ?? 0);
+
+    let pageRows: Array<{
+      id: string;
+      ordinal: number;
+      content: string;
+      tokenCount: number;
+      pageNumber: number | null;
+      sectionPath: string | null;
+      charStart: number | null;
+      charEnd: number | null;
+      metadata: Record<string, unknown> | null;
+    }> = [];
+    let nextAfterOrdinal: number | null = null;
+    let prevBeforeOrdinal: number | null = null;
+    let hasPrevious = false;
+
+    const existsBefore = async (ordinalExclusive: number): Promise<boolean> => {
+      const [earlier] = await db
+        .select({ id: documentChunks.id })
+        .from(documentChunks)
+        .where(and(...baseConditions, lt(documentChunks.ordinal, ordinalExclusive)))
+        .limit(1);
+      return earlier !== undefined;
+    };
+
+    const existsAfter = async (ordinalExclusive: number): Promise<boolean> => {
+      const [later] = await db
+        .select({ id: documentChunks.id })
+        .from(documentChunks)
+        .where(and(...baseConditions, gt(documentChunks.ordinal, ordinalExclusive)))
+        .limit(1);
+      return later !== undefined;
+    };
+
+    if (query.aroundOrdinal !== undefined) {
+      // WHY BOUNDED WINDOW CENTERED ON aroundOrdinal:
+      // Jumping from a search hit at chunk 400 of an 800-page book must never fetch chunks
+      // 0..399 into mobile RAM. Scanning ordinal >= start via the unique (document_id, ordinal)
+      // index fetches at most limit + 1 rows directly around the target passage.
+      const startOrdinal = Math.max(0, query.aroundOrdinal - Math.floor(query.limit / 2));
+      const rows = await db
+        .select(chunkSelectFields)
+        .from(documentChunks)
+        .where(and(...baseConditions, gte(documentChunks.ordinal, startOrdinal)))
+        .orderBy(asc(documentChunks.ordinal))
+        .limit(query.limit + 1);
+
+      if (rows.length === 0) {
+        pageRows = [];
+        nextAfterOrdinal = null;
+        hasPrevious = totalChunks > 0;
+        prevBeforeOrdinal = null;
+      } else {
+        const hasMore = rows.length > query.limit;
+        pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+        const firstRow = pageRows[0]!;
+        const lastRow = pageRows[pageRows.length - 1]!;
+        nextAfterOrdinal = hasMore ? lastRow.ordinal : null;
+        hasPrevious = await existsBefore(firstRow.ordinal);
+        prevBeforeOrdinal = hasPrevious ? firstRow.ordinal : null;
+      }
+    } else if (query.beforeOrdinal !== undefined) {
+      const rowsDesc = await db
+        .select(chunkSelectFields)
+        .from(documentChunks)
+        .where(and(...baseConditions, lt(documentChunks.ordinal, query.beforeOrdinal)))
+        .orderBy(desc(documentChunks.ordinal))
+        .limit(query.limit + 1);
+
+      hasPrevious = rowsDesc.length > query.limit;
+      pageRows = (hasPrevious ? rowsDesc.slice(0, query.limit) : rowsDesc).reverse();
+      const firstRow = pageRows[0];
+      const lastRow = pageRows[pageRows.length - 1];
+      prevBeforeOrdinal = hasPrevious && firstRow ? firstRow.ordinal : null;
+      if (lastRow) {
+        const hasMore = await existsAfter(lastRow.ordinal);
+        nextAfterOrdinal = hasMore ? lastRow.ordinal : null;
+      } else {
+        nextAfterOrdinal = null;
+      }
+    } else {
+      const pageConditions =
+        query.afterOrdinal !== undefined
+          ? [...baseConditions, gt(documentChunks.ordinal, query.afterOrdinal)]
+          : baseConditions;
+
+      const rows = await db
+        .select(chunkSelectFields)
         .from(documentChunks)
         .where(and(...pageConditions))
         .orderBy(asc(documentChunks.ordinal))
-        .limit(query.limit + 1),
-      db
-        .select({ totalChunks: count() })
-        .from(documentChunks)
-        .where(and(...baseConditions)),
-    ]);
+        .limit(query.limit + 1);
 
-    const hasMore = rows.length > query.limit;
-    const pageRows = hasMore ? rows.slice(0, query.limit) : rows;
-    const lastRow = pageRows[pageRows.length - 1];
+      const hasMore = rows.length > query.limit;
+      pageRows = hasMore ? rows.slice(0, query.limit) : rows;
+      const firstRow = pageRows[0];
+      const lastRow = pageRows[pageRows.length - 1];
+      nextAfterOrdinal = hasMore && lastRow ? lastRow.ordinal : null;
+
+      if (query.afterOrdinal !== undefined) {
+        hasPrevious = firstRow ? await existsBefore(firstRow.ordinal) : totalChunks > 0;
+        prevBeforeOrdinal = hasPrevious && firstRow ? firstRow.ordinal : null;
+      } else {
+        hasPrevious = false;
+        prevBeforeOrdinal = null;
+      }
+    }
 
     return listDocumentChunksResponseSchema.parse({
       items: pageRows.map((row) => {
@@ -1111,8 +1218,10 @@ export class DocumentsService {
           headingLevel: readOptionalInt(meta, 'headingLevel'),
         });
       }),
-      nextAfterOrdinal: hasMore && lastRow ? lastRow.ordinal : null,
-      totalChunks: Number(totalRows[0]?.totalChunks ?? 0),
+      nextAfterOrdinal,
+      prevBeforeOrdinal,
+      hasPrevious,
+      totalChunks,
     });
   }
 

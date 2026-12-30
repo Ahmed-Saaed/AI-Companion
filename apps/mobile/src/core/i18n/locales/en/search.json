@@ -1,0 +1,64 @@
+{
+  "title": "Search",
+  "placeholder": "Search by concept or exact phrase...",
+  "submit": "Search",
+  "clearQuery": "Clear query",
+  "modes": {
+    "hybrid": "Meaning + Exact",
+    "exact": "Exact words"
+  },
+  "filters": {
+    "all": "All sources",
+    "books": "Books",
+    "notes": "Notes",
+    "documents": "Filter by source",
+    "documentsSelected": "{{count}} selected",
+    "clearDocuments": "Clear source filter",
+    "loadMoreDocuments": "Load more sources"
+  },
+  "matchTypes": {
+    "both": "Meaning + Exact",
+    "semantic": "Concept",
+    "exact": "Exact"
+  },
+  "recent": {
+    "title": "Recent searches",
+    "clearAll": "Clear all",
+    "removeA11y": "Remove recent search {{query}}"
+  },
+  "banners": {
+    "offline": "You are offline. Reconnect to search this space.",
+    "degradedToExact": "Semantic search is temporarily unavailable. Showing exact text matches instead.",
+    "processingNotice": "{{count}} source is still indexing and will appear once ready.",
+    "processingNotice_other": "{{count}} sources are still indexing and will appear once ready."
+  },
+  "states": {
+    "idleTitle": "Search this knowledge space",
+    "idleDescription": "Search across your indexed books and notes by meaning or exact wording in English and Arabic.",
+    "emptySpaceTitle": "No indexed sources yet",
+    "emptySpaceDescription": "Upload a book or note in this space first, then search across its passages here.",
+    "indexingTitle": "Sources are still indexing",
+    "indexingDescription": "Your uploaded sources are being prepared for search. Try again in a moment.",
+    "zeroResultsTitle": "No matching passages",
+    "zeroResultsDescription": "Try different wording, switch between Meaning + Exact and Exact words, or clear your source filters.",
+    "byokRequiredTitle": "API key required for concept search",
+    "byokRequiredDescription": "Add an active API key for this space's embedding provider, or switch to Exact words search.",
+    "switchToExact": "Switch to Exact words",
+    "errorTitle": "Search could not complete",
+    "errorDescription": "Something went wrong while searching this space. Please try again.",
+    "retry": "Try again",
+    "resultsCount": "{{count}} result",
+    "resultsCount_other": "{{count}} results"
+  },
+  "inspector": {
+    "title": "Passage",
+    "jumpToSource": "Jump to source",
+    "saveBookmark": "Save bookmark",
+    "savedBookmark": "Saved to bookmarks",
+    "alreadyBookmarked": "Already in bookmarks",
+    "askInChat": "Ask in chat",
+    "page": "Page {{page}}",
+    "pageRange": "Pages {{start}}-{{end}}",
+    "close": "Close"
+  }
+}

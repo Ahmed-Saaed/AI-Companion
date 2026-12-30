@@ -33,6 +33,7 @@ import { ChatModule } from './modules/chat/chat.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { SavedModule } from './modules/saved/saved.module.js';
+import { SearchModule } from './modules/search/search.module.js';
 import { SpacesModule } from './modules/spaces/spaces.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
@@ -71,6 +72,7 @@ import { UsersModule } from './modules/users/users.module.js';
     DocumentsModule,
     ChatModule,
     SavedModule,
+    SearchModule,
   ],
   providers: [
     {
