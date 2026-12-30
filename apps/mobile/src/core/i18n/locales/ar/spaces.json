@@ -2,6 +2,7 @@
   "title": "المساحات الخاصة",
   "subtitle": "{{active}} من {{max}} مساحة نشطة",
   "accountButtonA11y": "فتح إعدادات الحساب والخصوصية",
+  "savedButtonA11y": "فتح المحفوظات والإشارات",
   "filters": {
     "active": "النشطة",
     "archived": "المؤرشفة"

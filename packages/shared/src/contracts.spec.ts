@@ -9,8 +9,12 @@ import {
   createConversationRequestSchema,
   createEntityId,
   createQuickNoteRequestSchema,
+  createSavedItemRequestSchema,
+  createSavedItemResponseSchema,
   createSpaceRequestSchema,
   createUploadUrlRequestSchema,
+  deleteConversationResponseSchema,
+  deleteSavedItemResponseSchema,
   detectDocumentLanguage,
   documentChunkPreviewDtoSchema,
   documentDetailDtoSchema,
@@ -28,6 +32,8 @@ import {
   isRetryableIngestionFailureCode,
   isValidEmbeddingModelPair,
   listDocumentChunksQuerySchema,
+  listSavedItemsQuerySchema,
+  listSavedItemsResponseSchema,
   listSpacesQuerySchema,
   listSpacesResponseSchema,
   meResponseSchema,
@@ -43,6 +49,8 @@ import {
   registerPushTokenResponseSchema,
   RETRYABLE_CHAT_FAILURE_CODES,
   RETRYABLE_INGESTION_FAILURE_CODES,
+  savedItemDtoSchema,
+  savedItemIdParamSchema,
   spaceDtoSchema,
   spaceIdParamSchema,
   spaceSummaryContractSchema,
@@ -53,7 +61,9 @@ import {
   trimToCodePoints,
   unregisterPushTokenRequestSchema,
   unregisterPushTokenResponseSchema,
+  updateConversationRequestSchema,
   updateMeRequestSchema,
+  updateSavedItemRequestSchema,
   updateSpaceRequestSchema,
   uploadInvalidDetailsSchema,
   VALID_EMBEDDING_MODEL_PAIRS,
@@ -713,5 +723,83 @@ describe('@ai-companion/shared Zod 4 API and SSE contracts', () => {
         platform: 'android',
       }),
     ).toThrow();
+  });
+
+  it('validates Feature 9 conversation management and saved bookmark contracts (Spec 0008 AC-1)', () => {
+    const rename = updateConversationRequestSchema.parse({ title: '  Notes on Ibn Khaldun  ' });
+    expect(rename.title).toBe('Notes on Ibn Khaldun');
+    expect(() => updateConversationRequestSchema.parse({ title: '   ' })).toThrow();
+
+    expect(
+      deleteConversationResponseSchema.parse({
+        conversationId: '550e8400-e29b-41d4-a716-446655440001',
+        deleted: true,
+      }).deleted,
+    ).toBe(true);
+
+    const createFromMsg = createSavedItemRequestSchema.parse({
+      sourceMessageId: '550e8400-e29b-41d4-a716-446655440002',
+      title: '  Key insight  ',
+      userNote: '   ',
+    });
+    expect(createFromMsg.title).toBe('Key insight');
+    expect(createFromMsg.userNote).toBeNull();
+
+    // Must specify exactly one of sourceMessageId or sourceChunkId
+    expect(() => createSavedItemRequestSchema.parse({ title: 'Orphan' })).toThrow();
+    expect(() =>
+      createSavedItemRequestSchema.parse({
+        sourceMessageId: '550e8400-e29b-41d4-a716-446655440002',
+        sourceChunkId: '550e8400-e29b-41d4-a716-446655440003',
+      }),
+    ).toThrow();
+
+    expect(() => updateSavedItemRequestSchema.parse({})).toThrow();
+    const updateNote = updateSavedItemRequestSchema.parse({ userNote: 'Review before exam' });
+    expect(updateNote.userNote).toBe('Review before exam');
+
+    const query = listSavedItemsQuerySchema.parse({
+      spaceId: '550e8400-e29b-41d4-a716-446655440004',
+    });
+    expect(query.limit).toBe(20);
+
+    const saved = savedItemDtoSchema.parse({
+      id: '550e8400-e29b-41d4-a716-446655440005',
+      knowledgeSpaceId: '550e8400-e29b-41d4-a716-446655440004',
+      spaceName: 'History',
+      sourceType: 'message',
+      sourceAvailable: true,
+      sourceMessageId: '550e8400-e29b-41d4-a716-446655440002',
+      sourceConversationId: '550e8400-e29b-41d4-a716-446655440001',
+      sourceDocumentId: null,
+      sourceChunkId: null,
+      sourceDocumentTitle: null,
+      sourceSectionPath: null,
+      sourcePageNumber: null,
+      sourcePageEnd: null,
+      title: 'Key insight',
+      excerptMarkdown: 'Asabiyyah drives dynastic cycles [1].',
+      userNote: 'Review before exam',
+      citations: [],
+      createdAt: '2026-12-30T00:00:00.000Z',
+      updatedAt: '2026-12-30T00:00:00.000Z',
+    });
+    expect(
+      createSavedItemResponseSchema.parse({ savedItem: saved, alreadySaved: false }).alreadySaved,
+    ).toBe(false);
+    expect(
+      listSavedItemsResponseSchema.parse({ items: [saved], nextCursor: null }).items,
+    ).toHaveLength(1);
+    expect(savedItemIdParamSchema.parse({ savedItemId: saved.id }).savedItemId).toBe(saved.id);
+    expect(
+      deleteSavedItemResponseSchema.parse({ savedItemId: saved.id, deleted: true }).deleted,
+    ).toBe(true);
+    expect(
+      apiErrorEnvelopeSchema.parse({
+        code: 'SAVED_ITEM_NOT_FOUND',
+        message: 'Saved item not found',
+        requestId: 'req_saved',
+      }).code,
+    ).toBe('SAVED_ITEM_NOT_FOUND');
   });
 });

@@ -9,13 +9,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { RotateCcw, Trash2 } from 'lucide-react-native';
+import { Bookmark, RotateCcw, Trash2 } from 'lucide-react-native';
 import type { DocumentChunkPreviewDto, DocumentDetailDto } from '@ai-companion/shared';
 import { formatNumber, isolateBidi } from '@/core/i18n';
 import { setActiveBookRoute } from '@/core/notifications/book-notifications';
 import { useAppDispatch, useAppSelector } from '@/core/store/hooks';
 import { useTheme } from '@/core/theme';
 import { useGetSpaceQuery } from '@/features/spaces/spaces.api';
+import { SaveBookmarkSheet } from '@/features/saved/save-bookmark-sheet';
+import { useCreateSavedItemMutation } from '@/features/saved/saved.api';
 import {
   AppHeader,
   AppText,
@@ -100,6 +102,7 @@ function Stepper({ doc, language }: { doc: DocumentDetailDto; language: 'en' | '
 
 export function NoteDetailScreen() {
   const { t } = useTranslation('documents');
+  const { t: tSaved } = useTranslation('saved');
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { spacing, colors, radius } = useTheme();
@@ -151,6 +154,8 @@ export function NoteDetailScreen() {
   const [retryFailed, setRetryFailed] = useState(false);
 
   const [chunksOpen, setChunksOpen] = useState(false);
+  const [bookmarkChunk, setBookmarkChunk] = useState<DocumentChunkPreviewDto | null>(null);
+  const [createSavedItem, { isLoading: isSavingBookmark }] = useCreateSavedItemMutation();
   const { data: firstChunks } = useListDocumentChunksQuery(
     { spaceId, documentId, limit: 10 },
     { skip: !chunksOpen || !doc || doc.chunkCount === 0 },
@@ -407,6 +412,18 @@ export function NoteDetailScreen() {
                             .filter(Boolean)
                             .join(' · ')}
                         </AppText>
+                        {!isOffline ? (
+                          <View style={{ alignItems: 'flex-start' }}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              leadingIcon={Bookmark}
+                              label={tSaved('actions.saveBookmark')}
+                              onPress={() => setBookmarkChunk(chunk)}
+                              testID={`save-chunk-bookmark-${chunk.id}`}
+                            />
+                          </View>
+                        ) : null}
                       </View>
                     </Surface>
                   ))
@@ -425,6 +442,33 @@ export function NoteDetailScreen() {
           </>
         ) : null}
       </View>
+
+      <SaveBookmarkSheet
+        isPresented={bookmarkChunk !== null}
+        mode="create"
+        initialTitle={
+          bookmarkChunk && doc
+            ? bookmarkChunk.sectionPath
+              ? `${doc.title ?? doc.originalFilename} · ${bookmarkChunk.sectionPath}`
+              : (doc.title ?? doc.originalFilename)
+            : ''
+        }
+        isSubmitting={isSavingBookmark}
+        onDismiss={() => setBookmarkChunk(null)}
+        onSubmit={(values) => {
+          if (!bookmarkChunk || isOffline) {
+            return;
+          }
+          void createSavedItem({
+            sourceChunkId: bookmarkChunk.id,
+            title: values.title,
+            userNote: values.userNote,
+          })
+            .unwrap()
+            .then(() => setBookmarkChunk(null))
+            .catch(() => undefined);
+        }}
+      />
     </Screen>
   );
 }

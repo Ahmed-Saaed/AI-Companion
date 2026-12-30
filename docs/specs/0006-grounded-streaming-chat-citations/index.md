@@ -1,7 +1,7 @@
 # 0006. Grounded streaming chat and citations
 
 **Date**: 2026-12-29
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 

@@ -8,11 +8,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -29,11 +31,13 @@ import {
   RAG_CONFIG,
   spaceIdParamSchema,
   streamMessageRequestSchema,
+  updateConversationRequestSchema,
   type CancelGenerationResponse,
   type ConversationIdParam,
   type ConversationListResponse,
   type ConversationSummaryDto,
   type CreateConversationRequest,
+  type DeleteConversationResponse,
   type GenerationEventsQuery,
   type GenerationIdParam,
   type ListConversationsQuery,
@@ -41,6 +45,7 @@ import {
   type MessageListResponse,
   type SpaceIdParam,
   type StreamMessageRequest,
+  type UpdateConversationRequest,
 } from '@ai-companion/shared';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CurrentUser, type AuthenticatedUser } from '../auth/current-user.decorator.js';
@@ -86,6 +91,34 @@ export class ChatController {
     @Query({ schema: listConversationsQuerySchema }) query: ListConversationsQuery,
   ): Promise<ConversationListResponse> {
     return this.chatService.listConversations(currentUser.userId, params.spaceId, query);
+  }
+
+  @Patch('spaces/:spaceId/conversations/:conversationId')
+  @HttpCode(HttpStatus.OK)
+  updateConversation(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Param({ schema: conversationIdParamSchema }) params: ConversationIdParam,
+    @Body({ schema: updateConversationRequestSchema }) body: UpdateConversationRequest,
+  ): Promise<ConversationSummaryDto> {
+    return this.chatService.updateConversation(
+      currentUser.userId,
+      params.spaceId,
+      params.conversationId,
+      body,
+    );
+  }
+
+  @Delete('spaces/:spaceId/conversations/:conversationId')
+  @HttpCode(HttpStatus.OK)
+  deleteConversation(
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Param({ schema: conversationIdParamSchema }) params: ConversationIdParam,
+  ): Promise<DeleteConversationResponse> {
+    return this.chatService.deleteConversation(
+      currentUser.userId,
+      params.spaceId,
+      params.conversationId,
+    );
   }
 
   @Get('spaces/:spaceId/conversations/:conversationId/messages')

@@ -40,6 +40,9 @@ export const API_ERROR_CODES = [
   'DOCUMENT_NOT_READY',
   'DUPLICATE_DOCUMENT',
   'CONVERSATION_NOT_FOUND',
+  'MESSAGE_NOT_FOUND',
+  'CHUNK_NOT_FOUND',
+  'SAVED_ITEM_NOT_FOUND',
   'GENERATION_NOT_FOUND',
   'CONCURRENCY_LIMIT_REACHED',
   'INVALID_STATE_TRANSITION',
@@ -749,3 +752,131 @@ export const unregisterPushTokenResponseSchema = z.object({
 });
 
 export type UnregisterPushTokenResponse = z.infer<typeof unregisterPushTokenResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Feature 9: Conversation history and saved bookmarks contracts (Spec 0008)
+// ---------------------------------------------------------------------------
+
+export const updateConversationRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).max(RAG_CONFIG.maxConversationTitleChars),
+  })
+  .strict();
+
+export type UpdateConversationRequest = z.infer<typeof updateConversationRequestSchema>;
+
+export const deleteConversationResponseSchema = z.object({
+  conversationId: z.string().uuid(),
+  deleted: z.literal(true),
+});
+
+export type DeleteConversationResponse = z.infer<typeof deleteConversationResponseSchema>;
+
+export const savedItemIdParamSchema = z.object({
+  savedItemId: z.string().uuid(),
+});
+
+export type SavedItemIdParam = z.infer<typeof savedItemIdParamSchema>;
+
+export const SAVED_ITEM_SOURCE_TYPES = ['message', 'chunk', 'detached'] as const;
+export type SavedItemSourceType = (typeof SAVED_ITEM_SOURCE_TYPES)[number];
+
+export const savedItemDtoSchema = z.object({
+  id: z.string().uuid(),
+  knowledgeSpaceId: z.string().uuid().nullable(),
+  spaceName: z.string().nullable(),
+  sourceType: z.enum(SAVED_ITEM_SOURCE_TYPES),
+  sourceAvailable: z.boolean(),
+  sourceMessageId: z.string().uuid().nullable(),
+  sourceConversationId: z.string().uuid().nullable(),
+  sourceDocumentId: z.string().uuid().nullable(),
+  sourceChunkId: z.string().uuid().nullable(),
+  sourceDocumentTitle: z.string().nullable(),
+  sourceSectionPath: z.string().nullable(),
+  sourcePageNumber: z.number().int().positive().nullable(),
+  sourcePageEnd: z.number().int().positive().nullable(),
+  title: z.string().min(1).max(SYSTEM_LIMITS.maxSavedItemTitleLength),
+  excerptMarkdown: z.string().min(1),
+  userNote: z.string().nullable(),
+  citations: z.array(messageCitationDtoSchema),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export type SavedItemDto = z.infer<typeof savedItemDtoSchema>;
+
+const optionalSavedItemNoteSchema = z
+  .string()
+  .max(SYSTEM_LIMITS.maxSavedItemNoteLength)
+  .transform((value) => {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  })
+  .nullable()
+  .optional();
+
+export const createSavedItemRequestSchema = z
+  .object({
+    sourceMessageId: z.string().uuid().optional(),
+    sourceChunkId: z.string().uuid().optional(),
+    title: z.string().trim().min(1).max(SYSTEM_LIMITS.maxSavedItemTitleLength).optional(),
+    userNote: optionalSavedItemNoteSchema,
+  })
+  .strict()
+  .refine(
+    (value) =>
+      (value.sourceMessageId !== undefined && value.sourceChunkId === undefined) ||
+      (value.sourceMessageId === undefined && value.sourceChunkId !== undefined),
+    {
+      message: 'Provide exactly one of sourceMessageId or sourceChunkId',
+    },
+  );
+
+export type CreateSavedItemRequest = z.infer<typeof createSavedItemRequestSchema>;
+
+export const createSavedItemResponseSchema = z.object({
+  savedItem: savedItemDtoSchema,
+  alreadySaved: z.boolean(),
+});
+
+export type CreateSavedItemResponse = z.infer<typeof createSavedItemResponseSchema>;
+
+export const updateSavedItemRequestSchema = z
+  .object({
+    title: z.string().trim().min(1).max(SYSTEM_LIMITS.maxSavedItemTitleLength).optional(),
+    userNote: optionalSavedItemNoteSchema,
+  })
+  .strict()
+  .refine((value) => value.title !== undefined || value.userNote !== undefined, {
+    message: 'Provide at least one field to update',
+  });
+
+export type UpdateSavedItemRequest = z.infer<typeof updateSavedItemRequestSchema>;
+
+export const savedItemResponseSchema = z.object({
+  savedItem: savedItemDtoSchema,
+});
+
+export type SavedItemResponse = z.infer<typeof savedItemResponseSchema>;
+
+export const listSavedItemsQuerySchema = z.object({
+  spaceId: z.string().uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.string().min(1).max(512).optional(),
+});
+
+export type ListSavedItemsQuery = z.infer<typeof listSavedItemsQuerySchema>;
+
+export const listSavedItemsResponseSchema = z.object({
+  items: z.array(savedItemDtoSchema),
+  nextCursor: z.string().nullable(),
+});
+
+export type ListSavedItemsResponse = z.infer<typeof listSavedItemsResponseSchema>;
+
+export const deleteSavedItemResponseSchema = z.object({
+  savedItemId: z.string().uuid(),
+  deleted: z.literal(true),
+});
+
+export type DeleteSavedItemResponse = z.infer<typeof deleteSavedItemResponseSchema>;

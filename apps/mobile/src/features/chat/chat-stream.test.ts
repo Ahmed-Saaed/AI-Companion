@@ -102,6 +102,7 @@ describe('Feature 7: Mobile Chat State, Drafts, SSE Reconnect & Inline Citations
         chunkId: '550e8400-e29b-41d4-a716-446655440003',
         documentTitle: 'muqaddimah.md',
         pageNumber: null,
+        pageEnd: null,
         sectionPath: 'Ch 2',
         excerpt: 'Social cohesion.',
         relevanceScore: 0.03,

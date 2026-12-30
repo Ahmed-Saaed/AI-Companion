@@ -906,13 +906,15 @@ export class DocumentsService {
     const rows = await db
       .select({
         ...DOCUMENT_SELECT_FIELDS,
+        // Table-qualify "documents"."id" explicitly because Drizzle emits unqualified "id"
+        // for single-table queries, which would bind to ingestion_jobs.id inside the subquery.
         latestJobProgressPercent: sql<number | null>`(
           SELECT ij.progress_percent
           FROM ingestion_jobs ij
-          WHERE ij.document_id = ${documents.id}
+          WHERE ij.document_id = "documents"."id"
           ORDER BY ij.created_at DESC
           LIMIT 1
-        )`,
+        )`.as('latest_job_progress_percent'),
         createdAtUs: sql<string>`to_char(${documents.createdAt} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       })
       .from(documents)

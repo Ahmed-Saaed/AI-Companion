@@ -19,6 +19,12 @@ This workspace is the NestJS 12 backend modular monolith on Fastify (`@ai-compan
 | `src/modules/health/health.controller.ts` | `@nestjs/terminus` `/health` and `/ready` probes |
 | `src/modules/auth/AGENTS.md` | Better Auth Fastify mount, global `AuthGuard`, and auth security invariants |
 | `src/modules/spaces/spaces.service.ts` | Per user private spaces CRUD, `FOR UPDATE` 20 space cap, and `404` non enumeration |
+| `src/modules/documents/documents.service.ts` | Presigned upload URLs, streaming `finalize`, `storage_accounted` quota accounting, and chunk previews |
+| `src/modules/ingestion/document-ingestion.service.ts` | Retry safe BullMQ ingestion, incremental book/note chunking, progress tracking, and `r2_only` purge |
+| `src/modules/chat/chat.service.ts` | Grounded hybrid RAG, XML prompt fencing, Redis Stream SSE replay, and conversation management |
+| `src/modules/saved/saved.service.ts` | Cursor paginated saved bookmarks over assistant messages and chunks with `ON DELETE SET NULL` survival |
+| `src/infrastructure/parser/isolated-document-parser.adapter.ts` | Fresh `worker_threads` PDF (`pdfjs-dist` + CMaps) and EPUB (`yauzl` + `fast-xml-parser` + `htmlparser2`) parser |
+| `src/infrastructure/notifications/expo-push-notification.adapter.ts` | Batch Expo Push delivery with `DeviceNotRegistered` token pruning |
 | `src/infrastructure/email/email.module.ts` | `EmailSenderPort` selecting Resend in production/live or `ConsoleEmailSenderStub` in dev/test |
 
 ## Commands
@@ -52,6 +58,7 @@ pnpm --filter @ai-companion/api start:worker:dev
 
 - Vitest must keep `unplugin-swc` enabled in `vitest.config.ts` so TypeScript decorator metadata (`design:paramtypes`) is preserved for NestJS dependency injection.
 - Build `@ai-companion/shared` before running `apps/api` commands when shared contracts change, because Node ESM resolves `@ai-companion/shared` from its compiled `dist/` directory.
+- In Drizzle single table queries, explicitly table qualify outer column references inside correlated `sql` subqueries (for example `"documents"."id"`), because Drizzle emits unqualified column names that bind to the inner table.
 
 ## Agent skills
 
@@ -71,5 +78,9 @@ pnpm --filter @ai-companion/api start:worker:dev
 
 - [Spec 0001: Stack and architecture](../../docs/specs/0001-stack-and-architecture/index.md)
 - [Spec 0004: Account sign in and private spaces](../../docs/specs/0004-account-sign-in-private-spaces/index.md)
+- [Spec 0005: Thin note upload and indexing](../../docs/specs/0005-thin-note-upload-indexing/index.md)
+- [Spec 0006: Grounded streaming chat and citations](../../docs/specs/0006-grounded-streaming-chat-citations/index.md)
+- [Spec 0007: Book ingestion for PDF and EPUB](../../docs/specs/0007-book-ingestion-pdf-epub/index.md)
+- [Spec 0008: Conversation history and saved bookmarks (Assumed)](../../docs/specs/0008-conversation-history-saved-bookmarks.md)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

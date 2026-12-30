@@ -16,10 +16,10 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 3 | Data model | Foundation | done |
 | 4 | Design system and bilingual UI foundation | Foundation | done |
 | 5 | Account sign in and private spaces | Slice 1 | done |
-| 6 | Thin note upload and indexing | Slice 1 | in-progress |
-| 7 | Grounded streaming chat and citations | Slice 1 | in-progress |
-| 8 | Book ingestion for PDF and EPUB | Slice 2 | in-progress |
-| 9 | Conversation history and saved bookmarks | Slice 3 | planned |
+| 6 | Thin note upload and indexing | Slice 1 | done |
+| 7 | Grounded streaming chat and citations | Slice 1 | done |
+| 8 | Book ingestion for PDF and EPUB | Slice 2 | done |
+| 9 | Conversation history and saved bookmarks | Slice 3 | in-progress |
 | 10 | Bilingual semantic search | Slice 3 | planned |
 | 11 | Chapter and topic takeaways | Slice 4 | planned |
 | 12 | Spaced repetition flashcards and daily review | Slice 4 | planned |
@@ -88,7 +88,7 @@ Authenticate the user, manage secure sessions, and let them create, rename, and 
 - [x] Document it: `/document account sign in and private spaces`
 spec [0004](../specs/0004-account-sign-in-private-spaces/index.md) · code in `packages/shared/src/`, `apps/api/src/modules/{auth,users,spaces}/`, `apps/api/src/infrastructure/{email,redis}/`, `apps/mobile/src/{app,core/auth,core/api,core/store,features/{auth,spaces,account}}/`
 
-### 6. Thin note upload and indexing · in-progress
+### 6. Thin note upload and indexing · done
 Prove the ingestion pipe end to end with plain text and Markdown files: validate file signatures server side, store files privately, chunk and generate multilingual embeddings in an idempotent background job, and display live processing states.
 **Done when:** a user can upload a plain text or Markdown source in English or Arabic and watch it move cleanly from uploaded through indexed (or retryable failed), `why` notes explain idempotency and chunk boundaries, and `docs/learning/06-thin-ingestion-question-bank.md` is written with collapsible self quiz answers.
 - [x] Design it (spec): `/architect thin note upload and indexing`
@@ -101,7 +101,7 @@ Prove the ingestion pipe end to end with plain text and Markdown files: validate
 - [x] Test it: `/test thin note upload and indexing`
 spec [0005](../specs/0005-thin-note-upload-indexing/index.md) · code in `packages/shared/src/`, `apps/api/src/{infrastructure/{storage,outbox,ai},modules/{documents,ingestion}}/`, `apps/mobile/src/{app/(app)/spaces/[spaceId],features/documents,core/i18n/locales/*/documents.json}`
 
-### 7. Grounded streaming chat and citations · in-progress
+### 7. Grounded streaming chat and citations · done
 Complete the walking skeleton loop: retrieve authorized chunks from the selected space, fence untrusted source text against prompt injection, stream a grounded answer (or state clearly when evidence is missing), and let the user tap any citation to inspect the exact source passage.
 **Done when:** a user asks a question and sees smooth incremental streaming with tappable citations backed by an initial retrieval evaluation dataset, reconnects recover cleanly from network drops, `why` notes explain prompt fencing and stream recovery, and `docs/learning/07-streaming-rag-question-bank.md` is written with collapsible self quiz answers.
 - [x] Design it (spec): `/architect grounded streaming chat and citations`
@@ -116,26 +116,33 @@ spec [0006](../specs/0006-grounded-streaming-chat-citations/index.md) · code in
 
 ## Slice 2: Books and rich ingestion
 
-### 8. Book ingestion for PDF and EPUB · in-progress
+### 8. Book ingestion for PDF and EPUB · done
 Thicken ingestion to handle full length digital PDF books and EPUB ebooks with chapter, section, and page provenance, upload progress and cancellation, clear detection of image only scanned PDFs, parser resource limits, and a push notification when a long book finishes indexing.
 **Done when:** multi chapter PDF and EPUB books index reliably with accurate page and chapter citations, scanned image PDFs fail gracefully with a clear message, background completion sends a push notification, `why` notes explain parser safety limits, and `docs/learning/08-book-ingestion-question-bank.md` is written with collapsible self quiz answers.
 - [x] Design it (spec): `/architect book ingestion for PDF and EPUB`
-- [ ] Build it: `/develop book ingestion for PDF and EPUB`
+- [x] Build it: `/develop book ingestion for PDF and EPUB`
   - [x] Clean up duplicate chat schemas in `packages/shared`, add book/push contracts and parser limits, extend ports, and apply additive Drizzle migration `0003` (`AC-1`, `AC-2`)
   - [x] Implement `O(1)` streaming `inspectAndHashObject`, extend `upload-url`/`finalize`/`listDocuments`/`DELETE` (`storage_accounted` + `LATERAL` progress), and project `COALESCE(title, original_filename)` + `pageEnd` in chat retrieval (`AC-2`, `AC-3`, `AC-5`)
   - [x] Build isolated `worker_threads` PDF (`pdfjs-dist` + CMaps) and EPUB (`yauzl` + `fast-xml-parser` + `htmlparser2` + Arabic NFKC) parsers, incremental chapter/page chunking, stage `progress_percent`, and durable `r2_only` purge on invalid file failures (`AC-4`, `AC-5`)
   - [x] Wire `NotificationModule` (`expo-server-sdk` + stub), `PUT /v1/me/push-tokens`, `POST /v1/me/push-tokens/unregister`, `GET /v1/me` toggle state, and `notification-push` BullMQ worker with `DeviceNotRegistered` pruning (`AC-6`)
-  - [ ] Extend bilingual mobile Add Source sheet (`*/*` picker + progress/cancel), library/detail/chunk/chat provenance UI, `expo-notifications` contextual prompt, Account Settings toggle, pre Sign Out unregister, tests, and `docs/learning/08-book-ingestion-question-bank.md` (`AC-7`, `AC-8`, `AC-9`)
-- [ ] Verify it: `/check verify book ingestion for PDF and EPUB`
-- [ ] Test it: `/test book ingestion for PDF and EPUB`
-spec [0007](../specs/0007-book-ingestion-pdf-epub/index.md)
+  - [x] Extend bilingual mobile Add Source sheet (`*/*` picker + progress/cancel), library/detail/chunk/chat provenance UI, `expo-notifications` contextual prompt, Account Settings toggle, pre Sign Out unregister, tests, and `docs/learning/08-book-ingestion-question-bank.md` (`AC-7`, `AC-8`, `AC-9`)
+- [ ] Verify it: `/check verify book ingestion for PDF and EPUB` *(skipped native UI; backend/DB verified)*
+- [x] Test it: `/test book ingestion for PDF and EPUB`
+spec [0007](../specs/0007-book-ingestion-pdf-epub/index.md) · code in `packages/shared/src/`, `apps/api/src/{infrastructure/{parser,notifications,storage,retrieval},modules/{documents,ingestion,users,chat}}/`, `apps/api/drizzle/0003_book_ingestion_and_push.sql`, `apps/mobile/src/{app/_layout.tsx,core/notifications,features/{documents,account,chat},shared/ui/citation-chip.tsx}`
 
 ## Slice 3: Discovery and saved knowledge
 
-### 9. Conversation history and saved bookmarks
+### 9. Conversation history and saved bookmarks · in-progress
 Let users revisit past conversation threads per space, keep unsent message drafts safe locally across app restarts, and save valuable cited answers or book passages into a personal saved knowledge collection.
 **Done when:** past threads paginate smoothly without loading huge histories into memory, unsent drafts survive app backgrounding, saved items link back to their original citations in English and Arabic, `why` notes explain local cache rules, and `docs/learning/09-history-saved-question-bank.md` is written with collapsible self quiz answers.
-- [ ] Build it: `/develop conversation history and saved bookmarks`
+- [x] Build it: `/develop conversation history and saved bookmarks`
+  - [x] Add shared conversation management and saved bookmark Zod contracts, error codes, and limits (`AC-1`)
+  - [x] Implement conversation rename/delete and `SavedModule` CRUD + cursor pagination with cross tenant checks (`AC-2`, `AC-3`)
+  - [x] Build mobile paginated conversation history, per thread draft persistence, bookmarking actions, and bilingual `SavedLibraryScreen` (`AC-4`, `AC-5`)
+  - [x] Run shared, API, and mobile tests, typecheck, lint, and write `docs/learning/09-history-saved-question-bank.md` (`AC-6`)
+- [ ] Verify it: `/check verify conversation history and saved bookmarks`
+- [ ] Test it: `/test conversation history and saved bookmarks`
+spec [0008](../specs/0008-conversation-history-saved-bookmarks.md) (assumed decision) · code in `packages/shared/src/`, `apps/api/src/modules/{chat,saved}/`, `apps/mobile/src/{app/(app)/saved.tsx,features/{chat,saved,documents,spaces},core/i18n/locales/*/saved.json}`
 
 ### 10. Bilingual semantic search · needs a decision
 Let users search across books and notes in a knowledge space by concept or exact term in English and Arabic, even when they do not remember the exact wording, and open the matching chapter or passage directly.

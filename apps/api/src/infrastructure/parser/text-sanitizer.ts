@@ -10,8 +10,8 @@ import { SYSTEM_LIMITS, trimToCodePoints } from '@ai-companion/shared';
 
 // Strip NUL (U+0000), C0 controls except \t (0x09) and \n (0x0A), DEL/C1 controls,
 // zero-width space (U+200B), and BOM (U+FEFF). Preserves U+200C (ZWNJ) and U+200D (ZWJ).
-// eslint-disable-next-line no-control-regex
 const DISALLOWED_CONTROL_AND_NOISE_REGEX =
+  // eslint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\u200B\uFEFF]/g;
 
 export function sanitizeExtractedText(raw: string): string {

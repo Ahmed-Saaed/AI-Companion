@@ -1,7 +1,7 @@
 # 0007. Book ingestion for PDF and EPUB
 
 **Date**: 2026-12-30
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

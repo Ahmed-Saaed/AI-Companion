@@ -13,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   Archive,
+  Bookmark,
   CheckCircle2,
   FolderPlus,
   MoreHorizontal,
@@ -237,13 +238,22 @@ export function SpacesLibraryScreen() {
             max: formatNumber(maxActiveSpaces),
           })}
           trailing={
-            <IconButton
-              icon={User}
-              variant="subtle"
-              accessibilityLabel={t('accountButtonA11y')}
-              onPress={() => router.push('/(app)/account')}
-              testID="open-account-button"
-            />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <IconButton
+                icon={Bookmark}
+                variant="subtle"
+                accessibilityLabel={t('savedButtonA11y')}
+                onPress={() => router.push('/(app)/saved')}
+                testID="open-saved-button"
+              />
+              <IconButton
+                icon={User}
+                variant="subtle"
+                accessibilityLabel={t('accountButtonA11y')}
+                onPress={() => router.push('/(app)/account')}
+                testID="open-account-button"
+              />
+            </View>
           }
         />
       }

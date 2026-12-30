@@ -6,7 +6,21 @@
   "header": {
     "title": "محادثة موثّقة",
     "newChat": "محادثة جديدة",
+    "historyA11y": "فتح سجل المحادثات",
     "backA11y": "العودة إلى المساحات"
+  },
+  "history": {
+    "title": "سجل المحادثات",
+    "empty": "لا توجد محادثات سابقة في هذه المساحة بعد.",
+    "loadMore": "تحميل محادثات أقدم",
+    "loadOlderMessages": "تحميل رسائل أقدم",
+    "rename": "إعادة التسمية",
+    "renameTitle": "تعديل عنوان المحادثة",
+    "renamePlaceholder": "عنوان المحادثة",
+    "delete": "حذف",
+    "save": "حفظ",
+    "cancel": "إلغاء",
+    "activeBadge": "الحالية"
   },
   "empty": {
     "noIndexedTitle": "لا توجد ملاحظات مفهرسة بعد",
@@ -51,6 +65,9 @@
     "pageLabel": "صفحة {{page}}",
     "pageRangeLabel": "صفحات {{start}} إلى {{end}}",
     "openNote": "فتح المصدر كاملاً",
+    "saveBookmark": "حفظ المقتطف",
+    "saveAnswer": "حفظ الإجابة",
+    "saved": "تم الحفظ",
     "closeA11y": "إغلاق عارض الاستشهاد",
     "chipA11y": "عرض الاستشهاد رقم {{rank}} من {{title}}"
   }

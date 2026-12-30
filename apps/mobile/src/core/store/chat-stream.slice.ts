@@ -125,6 +125,7 @@ export const chatStreamSlice = createSlice({
               chunkId: evt.data.chunkId,
               documentTitle: evt.data.documentTitle,
               pageNumber: evt.data.pageNumber,
+              pageEnd: evt.data.pageEnd,
               sectionPath: evt.data.sectionPath,
               excerpt: evt.data.excerpt,
               relevanceScore: evt.data.relevanceScore,

@@ -9,11 +9,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { MessageSquarePlus, RefreshCw, Send, Square } from 'lucide-react-native';
+import { Bookmark, History, MessageSquarePlus, RefreshCw, Send, Square } from 'lucide-react-native';
 import {
   createEntityId,
   RAG_CONFIG,
   type ChatMessageDto,
+  type ConversationSummaryDto,
   type MessageCitationDto,
 } from '@ai-companion/shared';
 import { baseApi } from '@/core/api/base-api';
@@ -46,20 +47,30 @@ import {
   chatApi,
   useCancelGenerationMutation,
   useCreateConversationMutation,
+  useDeleteConversationMutation,
+  useLazyListConversationsQuery,
+  useLazyListMessagesQuery,
   useListConversationsQuery,
   useListMessagesQuery,
+  useUpdateConversationMutation,
 } from './chat.api';
 import { clearChatDraft, readChatDraft, writeChatDraft } from './chat-draft';
 import { runChatStreamWithReconnect } from './chat-sse-client';
 import { CitationInspectorSheet } from './citation-inspector-sheet';
+import { ConversationHistorySheet } from './conversation-history-sheet';
 import { InlineCitedText } from './inline-cited-text';
+import { SaveBookmarkSheet } from '@/features/saved/save-bookmark-sheet';
+import { useCreateSavedItemMutation } from '@/features/saved/saved.api';
 
 export function ChatScreen() {
   const { t } = useTranslation('chat');
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { colors, spacing, radius } = useTheme();
-  const { spaceId } = useLocalSearchParams<{ spaceId: string }>();
+  const { spaceId, conversationId: routeConversationId } = useLocalSearchParams<{
+    spaceId: string;
+    conversationId?: string;
+  }>();
 
   const language = useAppSelector((state) => state.uiPreferences.language);
   const isOffline = useAppSelector((state) => state.auth.isOffline);
@@ -77,22 +88,58 @@ export function ChatScreen() {
     refetch: refetchConvs,
   } = useListConversationsQuery({ spaceId, limit: 20 }, { skip: !spaceId });
 
-  const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
+  const [activeConversationId, setActiveConversationId] = useState<string | null>(
+    routeConversationId ?? null,
+  );
+  const [accumulatedConvs, setAccumulatedConvs] = useState<ConversationSummaryDto[]>([]);
+  const [convsNextCursor, setConvsNextCursor] = useState<string | null>(null);
+  const [olderMessages, setOlderMessages] = useState<ChatMessageDto[]>([]);
+  const [messagesNextCursor, setMessagesNextCursor] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [selectedCitation, setSelectedCitation] = useState<MessageCitationDto | null>(null);
+  const [bookmarkTarget, setBookmarkTarget] = useState<
+    | { readonly kind: 'message'; readonly id: string; readonly title: string }
+    | { readonly kind: 'chunk'; readonly id: string; readonly title: string }
+    | null
+  >(null);
 
+  const [fetchMoreConvs, { isFetching: isLoadingMoreConvs }] = useLazyListConversationsQuery();
+  const [fetchOlderMessages, { isFetching: isLoadingOlderMessages }] = useLazyListMessagesQuery();
   const [createConversation, { isLoading: isCreatingConv }] = useCreateConversationMutation();
+  const [updateConversation] = useUpdateConversationMutation();
+  const [deleteConversation] = useDeleteConversationMutation();
   const [cancelGeneration] = useCancelGenerationMutation();
+  const [createSavedItem, { isLoading: isSavingBookmark }] = useCreateSavedItemMutation();
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
 
-  // Hydrate persisted draft per (userId, spaceId) once userId is available.
+  useEffect(() => {
+    if (routeConversationId && routeConversationId !== activeConversationId) {
+      setActiveConversationId(routeConversationId);
+    }
+  }, [routeConversationId, activeConversationId]);
+
+  useEffect(() => {
+    if (convListData) {
+      setAccumulatedConvs(convListData.items);
+      setConvsNextCursor(convListData.nextCursor);
+    }
+  }, [convListData]);
+
+  // Hydrate persisted draft per (userId, spaceId, activeConversationId) so each thread keeps its own draft.
   useEffect(() => {
     if (userId && spaceId) {
-      setDraft(readChatDraft(userId, spaceId));
+      setDraft(readChatDraft(userId, spaceId, activeConversationId));
     }
-  }, [userId, spaceId]);
+  }, [userId, spaceId, activeConversationId]);
+
+  // Reset paginated older messages whenever switching conversations.
+  useEffect(() => {
+    setOlderMessages([]);
+    setMessagesNextCursor(null);
+  }, [activeConversationId]);
 
   // Select the most recent conversation automatically when conversations load.
   useEffect(() => {
@@ -106,9 +153,15 @@ export function ChatScreen() {
     isLoading: isLoadingMessages,
     refetch: refetchMessages,
   } = useListMessagesQuery(
-    { spaceId, conversationId: activeConversationId ?? '', limit: 50 },
+    { spaceId, conversationId: activeConversationId ?? '', limit: 30 },
     { skip: !spaceId || !activeConversationId },
   );
+
+  useEffect(() => {
+    if (messagesData && olderMessages.length === 0) {
+      setMessagesNextCursor(messagesData.nextCursor);
+    }
+  }, [messagesData, olderMessages.length]);
 
   // Abort active reader cleanly on unmount without cancelling server-side generation.
   useEffect(() => {
@@ -137,7 +190,93 @@ export function ChatScreen() {
 
   const handleDraftChange = (nextText: string) => {
     setDraft(nextText);
-    writeChatDraft(userId, spaceId, nextText);
+    writeChatDraft(userId, spaceId, nextText, activeConversationId);
+  };
+
+  const handleLoadMoreConversations = async () => {
+    if (!spaceId || !convsNextCursor || isLoadingMoreConvs) {
+      return;
+    }
+    try {
+      const page = await fetchMoreConvs({
+        spaceId,
+        limit: 20,
+        cursor: convsNextCursor,
+      }).unwrap();
+      setAccumulatedConvs((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        return [...prev, ...page.items.filter((c) => !seen.has(c.id))];
+      });
+      setConvsNextCursor(page.nextCursor);
+    } catch {
+      // Handled via retry or offline banner.
+    }
+  };
+
+  const handleLoadOlderMessages = async () => {
+    if (!spaceId || !activeConversationId || !messagesNextCursor || isLoadingOlderMessages) {
+      return;
+    }
+    try {
+      const page = await fetchOlderMessages({
+        spaceId,
+        conversationId: activeConversationId,
+        limit: 30,
+        beforeCursor: messagesNextCursor,
+      }).unwrap();
+      setOlderMessages((prev) => {
+        const seen = new Set(prev.map((m) => m.id));
+        return [...page.items.filter((m) => !seen.has(m.id)), ...prev];
+      });
+      setMessagesNextCursor(page.nextCursor);
+    } catch {
+      // Handled via retry or offline banner.
+    }
+  };
+
+  const handleRenameConversation = async (conversationId: string, title: string) => {
+    if (!spaceId || isOffline || isArchived) {
+      return;
+    }
+    const updated = await updateConversation({
+      spaceId,
+      conversationId,
+      body: { title },
+    }).unwrap();
+    setAccumulatedConvs((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+  };
+
+  const handleDeleteConversation = async (conversationId: string) => {
+    if (!spaceId || isOffline || isStreamingActive) {
+      return;
+    }
+    await deleteConversation({ spaceId, conversationId }).unwrap();
+    clearChatDraft(userId, spaceId, conversationId);
+    setAccumulatedConvs((prev) => prev.filter((c) => c.id !== conversationId));
+    if (activeConversationId === conversationId) {
+      dispatch(resetChatStreamState());
+      const remaining = accumulatedConvs.filter((c) => c.id !== conversationId);
+      setActiveConversationId(remaining[0]?.id ?? null);
+    }
+  };
+
+  const handleSubmitBookmark = async (values: {
+    readonly title: string;
+    readonly userNote: string | null;
+  }) => {
+    if (!bookmarkTarget || isOffline) {
+      return;
+    }
+    try {
+      await createSavedItem(
+        bookmarkTarget.kind === 'message'
+          ? { sourceMessageId: bookmarkTarget.id, title: values.title, userNote: values.userNote }
+          : { sourceChunkId: bookmarkTarget.id, title: values.title, userNote: values.userNote },
+      ).unwrap();
+      setBookmarkTarget(null);
+    } catch {
+      // Keep sheet open for retry.
+    }
   };
 
   const handleNewChat = async () => {
@@ -184,7 +323,10 @@ export function ChatScreen() {
         }),
       );
 
-      clearChatDraft(userId, spaceId);
+      clearChatDraft(userId, spaceId, existingConversationId);
+      if (convId !== existingConversationId) {
+        clearChatDraft(userId, spaceId, convId);
+      }
       setDraft('');
 
       abortRef.current?.abort('new_stream');
@@ -259,7 +401,14 @@ export function ChatScreen() {
     }
   };
 
-  const persistedMessages = useMemo(() => messagesData?.items ?? [], [messagesData?.items]);
+  const persistedMessages = useMemo(() => {
+    const latest = messagesData?.items ?? [];
+    if (olderMessages.length === 0) {
+      return latest;
+    }
+    const seen = new Set(olderMessages.map((m) => m.id));
+    return [...olderMessages, ...latest.filter((m) => !seen.has(m.id))];
+  }, [olderMessages, messagesData?.items]);
   const showLiveBubble =
     stream.status !== 'idle' &&
     stream.conversationId === activeConversationId &&
@@ -288,17 +437,26 @@ export function ChatScreen() {
           onBack={() => router.back()}
           backLabel={t('header.backA11y')}
           trailing={
-            isArchived ? undefined : (
-              <Button
-                variant="secondary"
-                size="sm"
-                leadingIcon={MessageSquarePlus}
-                label={t('header.newChat')}
-                disabled={isOffline || isCreatingConv || isStreamingActive}
-                onPress={() => void handleNewChat()}
-                testID="new-chat-button"
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+              <IconButton
+                icon={History}
+                variant="subtle"
+                accessibilityLabel={t('header.historyA11y')}
+                onPress={() => setHistoryOpen(true)}
+                testID="open-history-button"
               />
-            )
+              {!isArchived ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leadingIcon={MessageSquarePlus}
+                  label={t('header.newChat')}
+                  disabled={isOffline || isCreatingConv || isStreamingActive}
+                  onPress={() => void handleNewChat()}
+                  testID="new-chat-button"
+                />
+              ) : null}
+            </View>
           }
         />
       }
@@ -438,6 +596,18 @@ export function ChatScreen() {
             />
           ) : (
             <>
+              {messagesNextCursor ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth
+                  label={t('history.loadOlderMessages')}
+                  loading={isLoadingOlderMessages}
+                  disabled={isOffline}
+                  onPress={() => void handleLoadOlderMessages()}
+                  testID="chat-load-older-messages-button"
+                />
+              ) : null}
               {persistedMessages.map((msg) => {
                 const isUser = msg.role === 'user';
                 return (
@@ -524,6 +694,28 @@ export function ChatScreen() {
                                 testID={`citation-chip-${cit.rank}`}
                               />
                             ))}
+                          </View>
+                        ) : null}
+
+                        {!isUser && msg.status === 'completed' && !isOffline ? (
+                          <View style={{ alignItems: 'flex-start' }}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              leadingIcon={Bookmark}
+                              label={t('citation.saveAnswer')}
+                              onPress={() => {
+                                const activeConv = accumulatedConvs.find(
+                                  (c) => c.id === activeConversationId,
+                                );
+                                setBookmarkTarget({
+                                  kind: 'message',
+                                  id: msg.id,
+                                  title: activeConv?.title ?? t('header.title'),
+                                });
+                              }}
+                              testID={`save-answer-${msg.id}`}
+                            />
                           </View>
                         ) : null}
                       </View>
@@ -690,12 +882,55 @@ export function ChatScreen() {
       <CitationInspectorSheet
         citation={selectedCitation}
         onDismiss={() => setSelectedCitation(null)}
+        onSaveBookmark={
+          isOffline
+            ? undefined
+            : (cit) =>
+                setBookmarkTarget({
+                  kind: 'chunk',
+                  id: cit.chunkId,
+                  title: cit.sectionPath
+                    ? `${cit.documentTitle} · ${cit.sectionPath}`
+                    : cit.documentTitle,
+                })
+        }
         onOpenNote={(documentId) =>
           router.push({
             pathname: '/(app)/spaces/[spaceId]/documents/[documentId]',
             params: { spaceId, documentId },
           })
         }
+      />
+
+      <ConversationHistorySheet
+        isPresented={historyOpen}
+        conversations={accumulatedConvs}
+        activeConversationId={activeConversationId}
+        hasMore={convsNextCursor !== null}
+        isLoadingMore={isLoadingMoreConvs}
+        isOffline={isOffline}
+        isArchived={isArchived}
+        isStreamingActive={isStreamingActive}
+        onDismiss={() => setHistoryOpen(false)}
+        onSelectConversation={(convId) => {
+          if (convId !== activeConversationId && !isStreamingActive) {
+            dispatch(resetChatStreamState());
+            setActiveConversationId(convId);
+          }
+        }}
+        onCreateNew={() => void handleNewChat()}
+        onLoadMore={() => void handleLoadMoreConversations()}
+        onRenameConversation={handleRenameConversation}
+        onDeleteConversation={handleDeleteConversation}
+      />
+
+      <SaveBookmarkSheet
+        isPresented={bookmarkTarget !== null}
+        mode="create"
+        initialTitle={bookmarkTarget?.title ?? ''}
+        isSubmitting={isSavingBookmark}
+        onDismiss={() => setBookmarkTarget(null)}
+        onSubmit={(values) => void handleSubmitBookmark(values)}
       />
     </Screen>
   );

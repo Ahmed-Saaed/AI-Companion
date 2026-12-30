@@ -1,0 +1,45 @@
+{
+  "title": "Saved Bookmarks",
+  "subtitle": "Your personal collection of cited answers and book passages",
+  "backA11y": "Go back",
+  "offlineBanner": "You are offline. Saved bookmarks remain readable while edits wait for a connection.",
+  "filters": {
+    "allSpaces": "All spaces"
+  },
+  "badges": {
+    "message": "Cited answer",
+    "chunk": "Book passage",
+    "detached": "Saved note",
+    "sourceRemoved": "Original source removed"
+  },
+  "actions": {
+    "saveBookmark": "Save bookmark",
+    "saved": "Saved",
+    "alreadySaved": "Already saved",
+    "edit": "Edit note",
+    "delete": "Remove",
+    "openSource": "Open source",
+    "openThread": "Open thread",
+    "loadMore": "Load more bookmarks",
+    "cancel": "Cancel",
+    "save": "Save changes"
+  },
+  "empty": {
+    "title": "No saved bookmarks yet",
+    "description": "Save grounded answers from chat or memorable passages from your books and notes to revisit them anytime."
+  },
+  "error": {
+    "title": "Could not load saved bookmarks",
+    "description": "Check your connection and try again."
+  },
+  "sheet": {
+    "createTitle": "Save bookmark",
+    "editTitle": "Edit bookmark",
+    "titleLabel": "Title",
+    "titlePlaceholder": "Short title for this bookmark",
+    "noteLabel": "Personal note (optional)",
+    "notePlaceholder": "Why does this passage matter to you?",
+    "titleRequired": "Enter a title between 1 and 160 characters."
+  },
+  "noteLabel": "Your note"
+}

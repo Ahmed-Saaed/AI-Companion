@@ -335,4 +335,8 @@ export const SYSTEM_LIMITS = {
   maxUserNameLength: 80,
   minPasswordLength: 8,
   maxPasswordLength: 128,
+  maxSavedItemTitleLength: 160,
+  maxSavedItemNoteLength: 2000,
+  maxSavedItemExcerptLength: 8000,
+  maxLocalChatDrafts: 50,
 } as const;

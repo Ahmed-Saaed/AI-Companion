@@ -108,7 +108,14 @@ async function safelyReadEpubEntries(
           reject(err);
         };
 
-        zipfile.on('error', (err) => fail(err));
+        zipfile.on('error', (err) => {
+          const msg = err?.message ?? '';
+          if (/relative path|absolute path|invalid characters in filename/i.test(msg)) {
+            fail(new ArchiveBombError(`EPUB contains unsafe ZIP path: ${msg}`));
+            return;
+          }
+          fail(err);
+        });
         zipfile.on('end', () => {
           if (!settled) {
             settled = true;

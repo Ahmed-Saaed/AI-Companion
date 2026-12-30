@@ -29,6 +29,7 @@ import {
   conversationListResponseSchema,
   conversationSummaryDtoSchema,
   createEntityId,
+  deleteConversationResponseSchema,
   detectDocumentLanguage,
   isRetryableChatFailureCode,
   messageCitationDtoSchema,
@@ -43,6 +44,7 @@ import {
   type ConversationListResponse,
   type ConversationSummaryDto,
   type CreateConversationRequest,
+  type DeleteConversationResponse,
   type EmbeddingModelId,
   type GenerationStreamEvent,
   type GroundingStatus,
@@ -52,6 +54,7 @@ import {
   type MessageListResponse,
   type StreamMessageRequest,
   type SupportedUiLanguage,
+  type UpdateConversationRequest,
 } from '@ai-companion/shared';
 import { and, count, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -263,6 +266,123 @@ export class ChatService implements OnApplicationShutdown {
       title: inserted!.title,
       createdAt: inserted!.createdAt.toISOString(),
       updatedAt: inserted!.updatedAt.toISOString(),
+    });
+  }
+
+  async updateConversation(
+    ownerUserId: string,
+    spaceId: string,
+    conversationId: string,
+    input: UpdateConversationRequest,
+  ): Promise<ConversationSummaryDto> {
+    const space = await this.requireOwnedSpace(ownerUserId, spaceId);
+    if (space.archivedAt !== null) {
+      throw new ConflictException({
+        code: 'SPACE_ARCHIVED',
+        message: 'Cannot rename a conversation in an archived space',
+      });
+    }
+
+    const [updated] = await this.dbService
+      .getDb()
+      .update(conversations)
+      .set({
+        title: input.title,
+        // WHY titleIsAuto = false: once the user explicitly renames a thread, future
+        // messages must never overwrite their chosen title.
+        titleIsAuto: false,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.knowledgeSpaceId, spaceId),
+          eq(conversations.ownerUserId, ownerUserId),
+          isNull(conversations.archivedAt),
+          isNull(conversations.deletingAt),
+        ),
+      )
+      .returning({
+        id: conversations.id,
+        knowledgeSpaceId: conversations.knowledgeSpaceId,
+        title: conversations.title,
+        createdAt: conversations.createdAt,
+        updatedAt: conversations.updatedAt,
+      });
+
+    if (!updated) {
+      throw new NotFoundException({
+        code: 'CONVERSATION_NOT_FOUND',
+        message: 'Conversation not found',
+      });
+    }
+
+    return conversationSummaryDtoSchema.parse({
+      id: updated.id,
+      knowledgeSpaceId: updated.knowledgeSpaceId,
+      title: updated.title,
+      createdAt: updated.createdAt.toISOString(),
+      updatedAt: updated.updatedAt.toISOString(),
+    });
+  }
+
+  async deleteConversation(
+    ownerUserId: string,
+    spaceId: string,
+    conversationId: string,
+  ): Promise<DeleteConversationResponse> {
+    await this.requireOwnedSpace(ownerUserId, spaceId);
+    await this.requireActiveConversation(ownerUserId, spaceId, conversationId);
+
+    // Cancel any in-flight generation for this conversation before deleting rows so
+    // background LLM loops abort promptly instead of writing into a removed thread.
+    const inFlightRows = await this.dbService
+      .getDb()
+      .select({ generationId: messages.generationId })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversationId),
+          eq(messages.ownerUserId, ownerUserId),
+          inArray(messages.status, ['pending', 'streaming']),
+        ),
+      );
+
+    for (const row of inFlightRows) {
+      if (row.generationId) {
+        this.activeGenerations.get(row.generationId)?.abortController.abort('user_cancelled');
+        await this.streamBuffer
+          .publishStreamAbort(row.generationId, 'user_requested')
+          .catch(() => undefined);
+      }
+    }
+
+    // WHY HARD DELETE ON conversations:
+    // messages and message_citations cascade automatically, while saved_items.source_message_id
+    // uses ON DELETE SET NULL so personal bookmarks created from this thread survive with their
+    // saved excerptMarkdown and userNote intact.
+    const [deleted] = await this.dbService
+      .getDb()
+      .delete(conversations)
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.knowledgeSpaceId, spaceId),
+          eq(conversations.ownerUserId, ownerUserId),
+        ),
+      )
+      .returning({ id: conversations.id });
+
+    if (!deleted) {
+      throw new NotFoundException({
+        code: 'CONVERSATION_NOT_FOUND',
+        message: 'Conversation not found',
+      });
+    }
+
+    return deleteConversationResponseSchema.parse({
+      conversationId: deleted.id,
+      deleted: true,
     });
   }
 

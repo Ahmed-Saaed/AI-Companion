@@ -7,7 +7,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { ArrowUpRight } from 'lucide-react-native';
+import { ArrowUpRight, Bookmark } from 'lucide-react-native';
 import type { MessageCitationDto } from '@ai-companion/shared';
 import { formatNumber, isolateBidi } from '@/core/i18n';
 import { useTheme } from '@/core/theme';
@@ -17,12 +17,14 @@ export interface CitationInspectorSheetProps {
   readonly citation: MessageCitationDto | null;
   readonly onDismiss: () => void;
   readonly onOpenNote: (documentId: string) => void;
+  readonly onSaveBookmark?: (citation: MessageCitationDto) => void;
 }
 
 export function CitationInspectorSheet({
   citation,
   onDismiss,
   onOpenNote,
+  onSaveBookmark,
 }: CitationInspectorSheetProps) {
   const { t } = useTranslation('chat');
   const { spacing } = useTheme();
@@ -69,17 +71,33 @@ export function CitationInspectorSheet({
             </Surface>
           </ScrollView>
 
-          <Button
-            variant="primary"
-            trailingIcon={ArrowUpRight}
-            label={t('citation.openNote')}
-            onPress={() => {
-              const docId = citation.documentId;
-              onDismiss();
-              onOpenNote(docId);
-            }}
-            testID="citation-open-note-button"
-          />
+          <View style={{ gap: spacing.sm }}>
+            {onSaveBookmark ? (
+              <Button
+                variant="secondary"
+                leadingIcon={Bookmark}
+                label={t('citation.saveBookmark')}
+                onPress={() => {
+                  const target = citation;
+                  onDismiss();
+                  onSaveBookmark(target);
+                }}
+                testID="citation-save-bookmark-button"
+              />
+            ) : null}
+
+            <Button
+              variant="primary"
+              trailingIcon={ArrowUpRight}
+              label={t('citation.openNote')}
+              onPress={() => {
+                const docId = citation.documentId;
+                onDismiss();
+                onOpenNote(docId);
+              }}
+              testID="citation-open-note-button"
+            />
+          </View>
         </View>
       ) : null}
     </BottomSheet>

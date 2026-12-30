@@ -6,7 +6,21 @@
   "header": {
     "title": "Grounded Chat",
     "newChat": "New chat",
+    "historyA11y": "Open conversation history",
     "backA11y": "Go back to spaces"
+  },
+  "history": {
+    "title": "Conversation history",
+    "empty": "No past conversations in this space yet.",
+    "loadMore": "Load older conversations",
+    "loadOlderMessages": "Load older messages",
+    "rename": "Rename",
+    "renameTitle": "Rename conversation",
+    "renamePlaceholder": "Conversation title",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "activeBadge": "Current"
   },
   "empty": {
     "noIndexedTitle": "No indexed notes yet",
@@ -51,6 +65,9 @@
     "pageLabel": "Page {{page}}",
     "pageRangeLabel": "Pages {{start}} to {{end}}",
     "openNote": "Open full source",
+    "saveBookmark": "Save passage",
+    "saveAnswer": "Save answer",
+    "saved": "Saved",
     "closeA11y": "Close citation inspector",
     "chipA11y": "Inspect source citation {{rank}} from {{title}}"
   }

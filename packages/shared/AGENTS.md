@@ -11,6 +11,8 @@ This workspace (`@ai-companion/shared`) holds pure TypeScript domain types, Zod 
 | `src/index.ts` | Public package barrel exporting all shared domain types and schemas |
 | `src/domain.ts` | Explicit ingestion states, error codes, language and direction types, and core domain enums |
 | `src/contracts.ts` | Zod request, response, health, and streaming event schemas |
+| `src/id.ts` | Monotonic RFC 9562 UUIDv7 entity identifier generator |
+| `src/text.ts` | Arabic search text normalizer, language detection, deterministic MIME types, and code point safe trimming |
 
 ## Commands
 

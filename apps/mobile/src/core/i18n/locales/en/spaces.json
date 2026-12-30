@@ -2,6 +2,7 @@
   "title": "Private Spaces",
   "subtitle": "{{active}} of {{max}} active spaces",
   "accountButtonA11y": "Open account and privacy settings",
+  "savedButtonA11y": "Open saved bookmarks",
   "filters": {
     "active": "Active",
     "archived": "Archived"

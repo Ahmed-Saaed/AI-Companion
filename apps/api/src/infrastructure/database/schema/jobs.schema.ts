@@ -56,6 +56,7 @@ export const ingestionJobs = pgTable(
     ),
     check('ingestion_jobs_attempts_chk', sql`${table.attempts} >= 0`),
     check('ingestion_jobs_progress_percent_chk', sql`${table.progressPercent} BETWEEN 0 AND 100`),
+    check('ingestion_jobs_progress_percent_chk', sql`${table.progressPercent} BETWEEN 0 AND 100`),
     index('ingestion_jobs_owner_created_idx').on(table.ownerUserId, desc(table.createdAt)),
     index('ingestion_jobs_doc_created_idx').on(table.documentId, desc(table.createdAt)),
   ],

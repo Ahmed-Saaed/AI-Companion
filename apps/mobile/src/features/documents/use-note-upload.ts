@@ -11,12 +11,8 @@
  */
 import { useCallback, useRef, useState } from 'react';
 import { File, UploadType, type UploadTask } from 'expo-file-system';
-import {
-  SYSTEM_LIMITS,
-  type DocumentDto,
-  type IngestionFailureCode,
-  type SupportedSourceFormat,
-} from '@ai-companion/shared';
+import { SYSTEM_LIMITS, type DocumentDto, type IngestionFailureCode } from '@ai-companion/shared';
+import { formatFromFilename, trimFilenamePreservingExtension } from './book-upload-helpers';
 import {
   readApiError,
   useCreateQuickNoteMutation,
@@ -61,36 +57,7 @@ export interface PickedNoteFile {
   readonly name: string;
 }
 
-export function formatFromFilename(name: string): SupportedSourceFormat | null {
-  const lower = name.trim().toLowerCase();
-  if (lower.endsWith('.pdf')) {
-    return 'pdf';
-  }
-  if (lower.endsWith('.epub')) {
-    return 'epub';
-  }
-  if (lower.endsWith('.md')) {
-    return 'md';
-  }
-  if (lower.endsWith('.txt')) {
-    return 'txt';
-  }
-  return null;
-}
-
-export function trimFilenamePreservingExtension(
-  rawName: string,
-  format: SupportedSourceFormat,
-): string {
-  const trimmed = rawName.trim();
-  if (trimmed.length <= SYSTEM_LIMITS.maxNoteFilenameLength) {
-    return trimmed;
-  }
-  const ext = `.${format}`;
-  const stemBudget = SYSTEM_LIMITS.maxNoteFilenameLength - ext.length;
-  const stem = trimmed.slice(0, trimmed.length - ext.length);
-  return `${Array.from(stem).slice(0, stemBudget).join('').trim()}${ext}`;
-}
+export { formatFromFilename, trimFilenamePreservingExtension };
 
 function mapErrorCode(
   code: string | undefined,

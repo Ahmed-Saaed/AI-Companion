@@ -9,9 +9,9 @@ import {
   shouldSuppressForegroundBookAlert,
   stashPendingBookDeepLink,
   writeStoredPushToken,
-} from '@/core/notifications/book-notifications';
+} from '@/core/notifications/book-notifications-state';
 import type { KvStoreAdapter } from '@/core/storage/preferences-store';
-import { formatFromFilename, trimFilenamePreservingExtension } from './use-note-upload';
+import { formatFromFilename, trimFilenamePreservingExtension } from './book-upload-helpers';
 
 function createMemoryKv(): KvStoreAdapter {
   const map = new Map<string, string>();
